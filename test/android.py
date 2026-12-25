@@ -24,7 +24,7 @@ adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_vo
 time.sleep(120)
 for lan in range(6):  # chờ máy ảo lập xong chỉ mục nhạc
     adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary"); time.sleep(5); k = adb("shell", "content", "query", "--uri", "content://media/external/audio/media", "--projection", "_data").count("/Music/"); print("chỉ mục:", k, "bài")
-    if k >= 12: break
+    if k >= 15: break
     for d in N.iterdir():
         if d.is_dir() and "Bên cầu" not in d.name and "Mưa" not in d.name: print(subprocess.run(["adb", "push", str(d), "/sdcard/Music/"], capture_output=True, text=True).stderr[-200:])
 time.sleep(20)  # vài phút đầu dịch vụ Google trên máy ảo tự cập nhật và làm văng mọi WebView
@@ -40,6 +40,15 @@ def noi():
             except OSError: pass
         time.sleep(2)
     raise RuntimeError("Không nối được WebView, pid=" + adb("shell", "pidof", P))
+def nghe(hz, giay=3):
+    """Thu tiếng máy ảo phát ra, đo phần năng lượng nằm đúng ở tần số cần nghe."""
+    import numpy as np
+    raw = subprocess.run(["timeout", str(giay), "parec", "-d", "loa.monitor", "--format=s16le", "--rate=44100", "--channels=1"], capture_output=True).stdout
+    x = np.frombuffer(raw[len(raw) // 4 & ~1:], dtype="<i2").astype(float); to = float(np.sqrt((x ** 2).mean())) if len(x) else 0
+    if to < 50: raise RuntimeError(f"im lặng khi phải nghe {hz} Hz (mức {to:.0f})")
+    s = np.abs(np.fft.rfft(x * np.hanning(len(x)))) ** 2; f = np.fft.rfftfreq(len(x), 1 / 44100); dung = s[abs(f - hz) < 15].sum() / s[f > 20].sum()
+    if dung < .97: raise RuntimeError(f"rè: chỉ {dung:.0%} năng lượng ở {hz} Hz, đỉnh {f[s.argmax()]:.0f} Hz")
+    return f"{hz} Hz sạch {dung:.1%}"
 so = 0
 def js(ma):
     global so; so += 1; n = so; ws.send(json.dumps({"id": n, "method": "Runtime.evaluate", "params": {"expression": "(async()=>{" + ma + "})()", "awaitPromise": True, "returnByValue": True, "userGesture": True}}))
@@ -59,6 +68,13 @@ CB = "window.LOIJS=[];addEventListener('unhandledrejection',e=>LOIJS.push(String
 try:
     ws = noi(); js(CB)
     buoc("mở, quét thư viện", "await C(()=>document.body.dataset.ready,'khởi động');await C(()=>document.querySelectorAll('.alb').length>=4,'album');return $1('#cnt').textContent"); anh("1-thu-vien")
+    def tieng():
+        r = []; js("K(TX('.alb','Thử tiếng'));await D(400);K('#pa')")
+        for i, hz in enumerate((440, 660, 880)):
+            js(f"await C(()=>/Âm {hz}/.test($1('#npt').textContent),'sang bài {hz}',22000);await D(1500)"); r.append(nghe(hz))
+        js("K('#next')"); js("const l=[...document.querySelectorAll('.tr[data-id]')];K(l[1]);await C(()=>/Âm 660/.test($1('#npt').textContent),'chọn bài 2');await D(1500)"); r.append("chọn tay " + nghe(660)); return "; ".join(r)
+    buoc("NGHE TIẾNG THẬT: FLAC 16 bit 44,1 kHz, 3 bài liên tiếp", tieng)
+    print("   chẩn đoán:", js("return (await trongveo.call('diagnose')).replace(/\\n/g,' | ')")); js("K('.nav[data-v=lib]');await D(500)")
     buoc("phát FLAC 24/96", "K(TX('.alb','Phố biển chiều đông'));await D(300);K('#pa');await PH();if(!/FLAC 24\\/96/.test($1('#npf').textContent))throw Error($1('#npf').textContent);return $1('#npf').textContent")
     buoc("tự sang bài kế, liền mạch", "await C(()=>/Bài số 2/.test($1('#npt').textContent),'sang bài',20000);await PH();return $1('#npt').textContent")
     buoc("tua", "const s=$1('#seek');s.value=600;s.dispatchEvent(new Event('change'));await C(()=>/0:0[5-7]/.test($1('#t0').textContent),'tua',4000)")

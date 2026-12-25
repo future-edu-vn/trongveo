@@ -30,8 +30,17 @@ public class NhacService extends MediaSessionService {
     private static ExoPlayer may() {
         if (may != null) return may;
         DataSource.Factory web = new OkHttpDataSource.Factory((okhttp3.Call.Factory) Cau.HTTP).setUserAgent(Cau.UA), goc = new DefaultDataSource.Factory(Cau.ctx, web);
-        may = new ExoPlayer.Builder(Cau.ctx, new DefaultRenderersFactory(Cau.ctx).setEnableAudioFloatOutput(true).setEnableDecoderFallback(true)).setMediaSourceFactory(new DefaultMediaSourceFactory(() -> new Nguon(goc), new DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)))
+        // KHÔNG bật setEnableAudioFloatOutput: Media3 sẽ yêu cầu bộ giải mã xuất số thực, nhiều máy trả sai dữ liệu (rè, rồi mất tiếng)
+        may = new ExoPlayer.Builder(Cau.ctx, new DefaultRenderersFactory(Cau.ctx).setEnableAudioFloatOutput(false).setEnableDecoderFallback(true)).setMediaSourceFactory(new DefaultMediaSourceFactory(() -> new Nguon(goc), new DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)))
             .setAudioAttributes(new androidx.media3.common.AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true).setHandleAudioBecomingNoisy(true).setWakeMode(C.WAKE_MODE_NETWORK).build();
+        may.addAnalyticsListener(new androidx.media3.exoplayer.analytics.AnalyticsListener() {
+            @Override public void onAudioDecoderInitialized(@NonNull EventTime t, @NonNull String ten, long a, long b) { ghi("bộ giải mã " + ten); }
+            @Override public void onAudioInputFormatChanged(@NonNull EventTime t, @NonNull Format f, @Nullable DecoderReuseEvaluation d) { ghi("nguồn " + Format.toLogString(f)); }
+            @Override public void onAudioTrackInitialized(@NonNull EventTime t, @NonNull androidx.media3.exoplayer.audio.AudioSink.AudioTrackConfig c) { ghi("đầu ra kiểu " + c.encoding + ", " + c.sampleRate + " Hz, đệm " + c.bufferSize + (c.offload ? ", offload" : "")); }
+            @Override public void onAudioUnderrun(@NonNull EventTime t, int n, long ms, long tu) { ghi("hụt đệm " + n + " (" + ms + " ms)"); }
+            @Override public void onAudioSinkError(@NonNull EventTime t, @NonNull Exception e) { ghi("lỗi đầu ra " + e); }
+            @Override public void onAudioCodecError(@NonNull EventTime t, @NonNull Exception e) { ghi("lỗi giải mã " + e); }
+        });
         may.addListener(new Player.Listener() {
             @Override public void onIsPlayingChanged(boolean p) { bao(); nhip(); }
             @Override public void onPlayWhenReadyChanged(boolean p, int r) { bao(); }
@@ -43,6 +52,10 @@ public class NhacService extends MediaSessionService {
         });
         return may;
     }
+    private static final ArrayDeque<String> NK = new ArrayDeque<>();
+    private static void ghi(String s) { synchronized (NK) { NK.add(new java.text.SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(new Date()) + " " + s); if (NK.size() > 80) NK.poll(); } }
+    /** Thông tin kỹ thuật để gửi khi báo lỗi phát nhạc. Không có tên bài, đường dẫn hay tài khoản. */
+    static String chanDoan() { synchronized (NK) { return Build.MANUFACTURER + " " + Build.MODEL + ", Android " + Build.VERSION.RELEASE + ", âm lượng " + am + ", equalizer " + (eqDat != null && eqDat.optBoolean("on") ? "bật" : "tắt") + "\n" + String.join("\n", NK); } }
     private static final Runnable NHIP = () -> { bao(); nhip(); }; private static void nhip() { Cau.UI.removeCallbacks(NHIP); if (may != null && may.isPlaying()) Cau.UI.postDelayed(NHIP, 400); }
     private static JSONObject tt() { try { long d = may().getDuration(); return new JSONObject().put("cur", may.getCurrentPosition() / 1000.0).put("dur", d == C.TIME_UNSET || may.isCurrentMediaItemLive() ? 0 : d / 1000.0).put("on", may.getPlayWhenReady() && may.getPlaybackState() != Player.STATE_IDLE && may.getPlaybackState() != Player.STATE_ENDED).put("play", may.isPlaying()); } catch (JSONException e) { throw new RuntimeException(e); } }
     private static void bao() { Cau.phat("a-tt", tt()); }
