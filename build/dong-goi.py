@@ -1,6 +1,6 @@
 """Tạo bộ cài từ dist/win-unpacked: python3 build/dong-goi.py <makensis> (trước đó chạy: npx electron-builder --win dir)"""
 import json, os, re, subprocess, sys
-G = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); ver = json.load(open(G + '/package.json'))['version']; U = G + '/dist/win-unpacked'
+G = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); ver = json.load(open(G + '/package.json', encoding='utf8'))['version']; U = G + '/dist/win-unpacked'
 s = open(G + '/build/cai-dat.nsi.mau', encoding='utf8').read()
 macro = '''!macro CLOSE ID
   again_${ID}:
