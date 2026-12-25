@@ -1,0 +1,18 @@
+name: Tài khoản
+on:
+  push: { branches: [main], paths: ["may-chu/**", "desktop/core/taikhoan.js", "test/taikhoan.test.js", ".github/workflows/tai-khoan.yml"] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  luat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Đồng bộ và luật truy cập trên trình giả lập Firebase thật
+        working-directory: may-chu
+        env:
+          TV_MAY_CHU: '{"khoa":"thu","duAn":"demo-trongveo","auth":"http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1","token":"http://127.0.0.1:9099/securetoken.googleapis.com/v1","store":"http://127.0.0.1:8080/v1"}'
+        run: |
+          for v in 21 17; do H=JAVA_HOME_${v}_X64; [ -n "${!H}" ] && export JAVA_HOME="${!H}" PATH="${!H}/bin:$PATH" && break; done; java -version
+          npx --yes firebase-tools@latest emulators:exec --project demo-trongveo "node --test ../test/taikhoan.test.js"

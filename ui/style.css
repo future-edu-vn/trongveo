@@ -40,6 +40,7 @@ input[type=checkbox]{width:17px;height:17px;accent-color:var(--ac);flex:none}lab
 dialog{background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:14px;padding:22px 24px;width:min(560px,92vw);max-height:86vh;box-shadow:var(--sh);overflow:auto}dialog::backdrop{background:#000a}dialog h2{margin-bottom:14px}dialog .end{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}.fg{display:grid;grid-template-columns:1fr 1fr;gap:12px}.fg .w{grid-column:1/-1}
 .menu{position:fixed;z-index:60;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:5px;box-shadow:var(--sh);min-width:210px;max-height:70vh;overflow:auto}.menu button{display:block;width:100%;padding:7px 12px;border-radius:7px}.menu button:hover{background:var(--hi)}.menu hr{border:0;border-top:1px solid var(--line);margin:5px}
 .spec{position:relative;padding:0 0 24px 52px}.spec canvas{width:100%;display:block;border-radius:6px;background:#000}.spec span{position:absolute;font-size:11.5px;color:var(--dim)}.spec .cut{left:52px;right:0;border-top:1.5px dashed #fff;color:#fff;font-size:12px;padding:2px 6px}
+  .ss{padding:7px 0;border-bottom:1px solid var(--line)}.ss:last-child{border:0}
 webview{position:absolute;inset:0;width:100%;height:100%}.drop{outline:3px dashed var(--gold);outline-offset:-10px}
 body.mini{grid:1fr/1fr}body.mini #side,body.mini #main,body.mini #panel{display:none!important}body.mini #bar{border:0;height:100%;grid:auto auto/1fr;padding:10px 14px;gap:4px}body.mini .vo>:not(.mi){display:none}body.mini .vo{position:absolute;right:8px;top:8px}body.mini .np{padding-right:36px}body.mini .np .cv{width:48px}
 @media (max-width:1020px){#panel{position:fixed;right:0;top:0;bottom:86px;z-index:20;box-shadow:var(--sh)}.tr{grid-template-columns:30px minmax(0,2fr) minmax(0,1.2fr) 96px 48px 34px}.tr>.al{display:none}}
@@ -56,3 +57,4 @@ body.mob{grid:1fr auto auto/1fr;-webkit-tap-highlight-color:transparent}.mob #ma
 .mob #panel{position:fixed;inset:0;width:auto;z-index:20;padding:58px 20px 0;box-shadow:none}.mob #panel:not([hidden])~#bar #dn,.mob.full:has(#panel:not([hidden])) #dn{z-index:21}.mob:has(#panel:not([hidden])) #bar{position:static}.mob .ly p{font-size:18px}.mob dialog{width:94vw;padding:20px 18px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 .live #seek{visibility:hidden}
+.mob .xm{flex-wrap:wrap}.mob .xm>div:first-child{flex:1 0 100%}

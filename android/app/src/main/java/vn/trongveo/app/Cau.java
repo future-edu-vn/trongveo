@@ -51,6 +51,8 @@ final class Cau {
             case "xoa": return Kho.xoa(a, p.getJSONArray("paths"));
             case "loi": return Kho.loi(ctx, p.getString("path"));
             case "ghiLoi": Kho.ghiLoi(ctx, p.getString("path"), p.getString("text")); return null;
+            case "coBia": return Kho.bia(ctx, p.getString("id")) != null;
+            case "ghiBia": Kho.ghiBia(ctx, p.getString("id"), p.optString("b", null)); return null;
             case "http": return http(p);
             case "mo": { Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(p.getString("url"))); i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); ctx.startActivity(i); return null; }
             case "chonTep": { Intent i = a.goi(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)); if (i == null || i.getData() == null) return null; try (InputStream in = ctx.getContentResolver().openInputStream(i.getData())) { return new String(Kho.docHet(in, 1 << 20), StandardCharsets.UTF_8); } }
@@ -77,7 +79,7 @@ final class Cau {
             try (Response r = c.newCall(b.build()).execute()) {
                 if (hosts != null && r.isRedirect() && r.header("Location") != null) { url = u.resolve(r.header("Location")).toString(); continue; }
                 JSONObject h = new JSONObject(); for (String n : r.headers().names()) h.put(n.toLowerCase(Locale.ROOT), r.header(n));
-                return new JSONObject().put("status", r.code()).put("url", r.request().url().toString()).put("headers", h).put("body", new String(Kho.docHet(r.body().byteStream(), 8 << 20), StandardCharsets.UTF_8));
+                return new JSONObject().put("status", r.code()).put("url", r.request().url().toString()).put("headers", h).put("body", p.optBoolean("b64") ? Base64.encodeToString(Kho.docHet(r.body().byteStream(), 8 << 20), Base64.NO_WRAP) : new String(Kho.docHet(r.body().byteStream(), 8 << 20), StandardCharsets.UTF_8));
             }
         } throw new IOException("Máy chủ chuyển hướng quá nhiều lần.");
     }

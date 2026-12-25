@@ -51,10 +51,12 @@ final class Kho {
 
     static byte[] bia(Context c, String k) throws Exception {
         if (!k.matches("[0-9a-f]{20}")) return null; File f = new File(new File(c.getCacheDir(), "bia"), k); if (f.exists()) return f.length() == 0 ? null : docHet(f);
-        String p = duong(c, k); byte[] b = null; if (p != null) { MediaMetadataRetriever r = new MediaMetadataRetriever(); try { r.setDataSource(p); b = r.getEmbeddedPicture(); } catch (Exception ignored) { } finally { r.release(); } File s = new File(phu("bia-album"), ma(new File(p).getParent())); if (b == null && s.exists()) b = docHet(s); }
+        File ri = new File(phu("bia-rieng"), k); String p = ri.exists() ? null : duong(c, k); byte[] b = ri.exists() ? docHet(ri) : null; if (p != null) { MediaMetadataRetriever r = new MediaMetadataRetriever(); try { r.setDataSource(p); b = r.getEmbeddedPicture(); } catch (Exception ignored) { } finally { r.release(); } File s = new File(phu("bia-album"), ma(new File(p).getParent())); if (b == null && s.exists()) b = docHet(s); }
         f.getParentFile().mkdirs(); if (b != null) { BitmapFactory.Options o = new BitmapFactory.Options(); o.inJustDecodeBounds = true; BitmapFactory.decodeByteArray(b, 0, b.length, o); int n = 1; while (Math.min(o.outWidth, o.outHeight) / (n * 2) >= 500) n *= 2; o = new BitmapFactory.Options(); o.inSampleSize = n; Bitmap m = BitmapFactory.decodeByteArray(b, 0, b.length, o); if (m == null) b = null; else { ByteArrayOutputStream z = new ByteArrayOutputStream(); m.compress(Bitmap.CompressFormat.JPEG, 86, z); b = z.toByteArray(); } }
         try (FileOutputStream o = new FileOutputStream(f)) { if (b != null) o.write(b); } return b;
     }
+    /** Ảnh bìa người dùng chọn thêm, chỉ giữ trong ứng dụng; b = null thì trở về bìa gốc. */
+    static void ghiBia(Context c, String k, String b) throws IOException { if (!k.matches("[0-9a-f]{20}")) throw new IOException("Mã bài sai."); File r = new File(phu("bia-rieng"), k); if (b == null) r.delete(); else ghiB64(r, b); new File(new File(c.getCacheDir(), "bia"), k).delete(); }
     private static final Map<String, String> DUONG = new java.util.concurrent.ConcurrentHashMap<>();
     static String duong(Context c, String k) { if (!DUONG.containsKey(k)) try (Cursor q = c.getContentResolver().query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, new String[]{MediaStore.Audio.Media.DATA}, null, null, null)) { while (q != null && q.moveToNext()) { String p = q.getString(0); if (p != null) DUONG.put(ma(p), p); } } return DUONG.get(k); }
 
