@@ -2,14 +2,12 @@
 const fs = require('fs'), fsp = fs.promises, path = require('path'), crypto = require('crypto');
 const { File, Picture, PictureType, ByteVector } = require('node-taglib-sharp');
 const W = require('./wavpack'), { spawnSync } = require('child_process');
-const AUDIO = /\.(flac|wav|m4a|m4b|alac|aac|wv|mp3|opus|ogg|oga|ape|aif|aiff|dsf|dff|wma|tta|tak|mka)$/i;
 const NATIVE = new Set(['flac', 'mp3', 'ogg', 'oga', 'opus', 'aac']); // Chromium phát thẳng
+const { AUDIO, fold, norm, smart } = require('./chung');
 const TAGLIB = /\.(flac|wav|m4a|m4b|alac|aac|mp3|opus|ogg|oga|ape|aif|aiff|wma)$/i;
 const LOSSLESS = new Set(['FLAC', 'WAV', 'ALAC', 'WavPack', 'APE', 'AIFF', 'DSD', 'TTA', 'TAK']);
 const NAME = { flac: 'FLAC', wav: 'WAV', wv: 'WavPack', mp3: 'MP3', opus: 'Opus', ogg: 'OGG', oga: 'OGG', ape: 'APE', aif: 'AIFF', aiff: 'AIFF', dsf: 'DSD', dff: 'DSD', aac: 'AAC', wma: 'WMA', tta: 'TTA', tak: 'TAK', mka: 'MKA' };
 const id = p => crypto.createHash('sha1').update(p).digest('hex').slice(0, 16);
-const fold = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
-const norm = s => fold(s).replace(/\((feat|ft)[^)]*\)|\[[^\]]*\]|\b(feat|ft)\.? .*/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 function guess(file) { // không có thẻ: đoán từ tên tệp và thư mục
   let n = path.parse(file).name, no = 0; const m = n.match(/^(\d{1,3})[\s.\-_]+(.+)$/); if (m) { no = +m[1]; n = m[2]; }
@@ -130,16 +128,4 @@ class Library {
 }
 const hash = p => new Promise((ok, no) => { const h = crypto.createHash('sha1'); fs.createReadStream(p).on('data', d => h.update(d)).on('end', () => ok(h.digest('hex'))).on('error', no); });
 function pic(buf) { const p = Picture.fromData(ByteVector.fromByteArray(buf)); p.type = PictureType.FrontCover; p.mimeType = buf[0] === 0x89 ? 'image/png' : buf[0] === 0x52 ? 'image/webp' : 'image/jpeg'; p.description = ''; return p; }
-// Luật danh sách thông minh: {match:'all'|'any', rules:[{f,op,v}], sort, desc, limit}
-function smart(p, tracks) {
-  const now = Date.now(), test = (t, r) => { const x = t[r.f];
-    if (r.op === 'has') return fold(x).includes(fold(r.v)); if (r.op === 'not') return !fold(x).includes(fold(r.v));
-    if (r.op === 'is') return typeof x === 'boolean' ? x === (r.v === true || r.v === 'true') : fold(String(x)) === fold(String(r.v));
-    if (r.op === 'gte') return +x >= +r.v; if (r.op === 'lte') return +x <= +r.v;
-    if (r.op === 'within') return x > 0 && now - x <= r.v * 864e5; if (r.op === 'before') return !x || now - x > r.v * 864e5; return false; };
-  const rs = (p.rules || []).filter(r => r.f && r.v !== ''); let l = tracks.filter(t => !rs.length || rs[p.match === 'any' ? 'some' : 'every'](r => test(t, r)));
-  if (p.sort === 'random') l = l.map(t => [Math.random(), t]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
-  else if (p.sort) l.sort((a, b) => (typeof a[p.sort] === 'string' ? a[p.sort].localeCompare(b[p.sort], 'vi') : a[p.sort] - b[p.sort]) * (p.desc ? -1 : 1));
-  return p.limit ? l.slice(0, +p.limit) : l;
-}
 module.exports = { fsHash: hash, Library, smart, norm, fold, AUDIO, NATIVE, LOSSLESS, pic, guess };

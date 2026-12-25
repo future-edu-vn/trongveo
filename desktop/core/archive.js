@@ -1,16 +1,6 @@
 // Giải nén ZIP/RAR/7Z/TAR… bằng 7-Zip đóng kèm; hỗ trợ mật khẩu và RAR nhiều phần
 const { spawn } = require('child_process'), path = require('path'), fs = require('fs');
-const EXT = /\.(zip|rar|7z|tar|tgz|tar\.gz|tar\.xz|iso|zip\.001|7z\.001|rar\.001)$/i;
-const isArchive = n => EXT.test(n);
-// RAR/7z nhiều phần: trả về {first, base}; phần không phải đầu thì first=false
-function volume(n) {
-  let m = n.match(/^(.*)\.part0*(\d+)\.rar$/i); if (m) return { base: m[1].toLowerCase(), first: +m[2] === 1 };
-  m = n.match(/^(.*\.(?:7z|zip|rar))\.(\d{3})$/i); if (m) return { base: m[1].toLowerCase(), first: +m[2] === 1 };
-  m = n.match(/^(.*)\.r\d\d$/i); if (m) return { base: m[1].toLowerCase(), first: false };
-  m = n.match(/^(.*)\.rar$/i); if (m) return { base: m[1].toLowerCase(), first: true };
-  return null;
-}
-const isPart = n => { const v = volume(n); return !!v && !v.first; };
+const { isArchive, isPart, volume } = require('./chung');
 function run(bin, args, onLine) {
   return new Promise((ok, no) => {
     const p = spawn(bin, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); let out = '';

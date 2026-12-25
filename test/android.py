@@ -1,0 +1,77 @@
+"""Cài APK vào máy ảo và bấm thật qua cổng gỡ lỗi của WebView, có tải tệp từ máy chủ trên máy chạy thử và gọi máy chủ thật."""
+import base64, functools, http.server, json, os, pathlib, re, subprocess, sys, threading, time, urllib.request
+import websocket
+P = "vn.trongveo.app"; A = pathlib.Path("anh"); A.mkdir(exist_ok=True); N = pathlib.Path(os.environ["RUNNER_TEMP"]) / "nhac"; W = pathlib.Path(os.environ["RUNNER_TEMP"]) / "may-chu"; W.mkdir(exist_ok=True); hong = []
+adb = lambda *a, t=120: subprocess.run(["adb", *a], capture_output=True, text=True, timeout=t).stdout
+def anh(n): (A / f"a-{n}.png").write_bytes(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout)
+al = next(x for x in N.iterdir() if "Bên cầu" in x.name)
+subprocess.run(["7zz" if subprocess.run(["which", "7zz"], capture_output=True).returncode == 0 else "7z", "a", "-pmatkhau", "-mhe=on", str(W / "Ben-cau.7z"), str(al)], check=True, stdout=subprocess.DEVNULL)
+to = W / "To.wav"; subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anoisesrc=d=120:r=96000:a=0.05", "-c:a", "pcm_s24le", str(to)], check=True)
+class May(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_GET(self):
+        f = W / os.path.basename(self.path); b = f.read_bytes(); m = re.match(r"bytes=(\d+)-(\d*)", self.headers.get("Range", ""))
+        if m: x = int(m[1]); y = int(m[2]) if m[2] else len(b) - 1; self.send_response(206); self.send_header("Content-Range", f"bytes {x}-{y}/{len(b)}"); b = b[x:y + 1]
+        else: self.send_response(200)
+        self.send_header("Content-Length", str(len(b))); self.send_header("Content-Type", "application/octet-stream"); self.end_headers()
+        try: self.wfile.write(b)
+        except OSError: pass
+srv = http.server.ThreadingHTTPServer(("0.0.0.0", 8765), May); threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+for d in N.iterdir():
+    if d.is_dir() and "Bên cầu" not in d.name and "Mưa" not in d.name: adb("push", str(d), "/sdcard/Music/")
+adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary"); print(adb("install", "-r", "-g", "TrongVeo-thu.apk", t=300)); adb("logcat", "-c")
+time.sleep(150)  # vài phút đầu dịch vụ Google trên máy ảo tự cập nhật và làm văng mọi WebView
+print(adb("shell", "am", "start", "-W", "-n", P + "/.MainActivity")); time.sleep(8)
+def noi():
+    for _ in range(40):
+        m = re.search(r"@(webview_devtools_remote_\d+)", adb("shell", "cat", "/proc/net/unix"))
+        if m:
+            adb("forward", "tcp:9333", "localabstract:" + m[1])
+            try:
+                t = [x for x in json.load(urllib.request.urlopen("http://127.0.0.1:9333/json", timeout=10)) if x["type"] == "page"]
+                if t: return websocket.create_connection(t[0]["webSocketDebuggerUrl"], timeout=200, suppress_origin=True)
+            except OSError: pass
+        time.sleep(2)
+    raise RuntimeError("Không nối được WebView, pid=" + adb("shell", "pidof", P))
+so = 0
+def js(ma):
+    global so; so += 1; n = so; ws.send(json.dumps({"id": n, "method": "Runtime.evaluate", "params": {"expression": "(async()=>{" + ma + "})()", "awaitPromise": True, "returnByValue": True, "userGesture": True}}))
+    while True:
+        r = json.loads(ws.recv())
+        if r.get("id") == n:
+            r = r["result"]
+            if "exceptionDetails" in r: raise RuntimeError(r["exceptionDetails"].get("exception", {}).get("description", "lỗi JS"))
+            return r["result"].get("value")
+def buoc(ten, ma, truoc=None):
+    try: r = js(ma) if isinstance(ma, str) else ma(); print("✔", ten, "·", r if r is not None else "", flush=True)
+    except Exception as e: hong.append(ten); print("✖", ten, "·", str(e)[:400], flush=True); anh("loi-" + str(len(hong)))
+try:
+    ws = noi(); js("window.$1=s=>document.querySelector(s);window.D=t=>new Promise(r=>setTimeout(r,t));window.C=async(f,n,t=30000)=>{const e=Date.now()+t;while(Date.now()<e){const v=await f();if(v)return v;await D(200)}throw Error('Hết giờ: '+n+' | '+($1('#toast')||{}).textContent)};window.K=s=>{const e=typeof s==='string'?$1(s):s;if(!e)throw Error('Không thấy '+s);e.click()};window.PH=(t=25000)=>C(()=>/0:0[2-9]|0:[1-5]\\d/.test($1('#t0').textContent),'không chạy',t);window.TX=(q,s)=>[...document.querySelectorAll(q)].find(e=>e.textContent.includes(s))")
+    buoc("mở, quét thư viện", "await C(()=>document.body.dataset.ready,'khởi động');await C(()=>document.querySelectorAll('.alb').length>=4,'album');return $1('#cnt').textContent"); anh("1-thu-vien")
+    buoc("phát FLAC 24/96", "K(TX('.alb','Phố biển chiều đông'));await D(300);K('#pa');await PH();if(!/FLAC 24\\/96/.test($1('#npf').textContent))throw Error($1('#npf').textContent);return $1('#npf').textContent")
+    buoc("tự sang bài kế, liền mạch", "await C(()=>/Bài số 2/.test($1('#npt').textContent),'sang bài',20000);await PH();return $1('#npt').textContent")
+    buoc("tua", "const s=$1('#seek');s.value=600;s.dispatchEvent(new Event('change'));await C(()=>/0:0[5-7]/.test($1('#t0').textContent),'tua',4000)")
+    buoc("equalizer", "K('#npc');await D(200);K('[data-p=eq]');K('[data-n=Bolero]');await D(500);__tv.back();__tv.back();return 1"); 
+    def nen():
+        adb("shell", "input", "keyevent", "HOME"); time.sleep(6); d = adb("shell", "dumpsys", "media_session"); n = adb("shell", "dumpsys", "notification", "--noredact"); fg = adb("shell", "dumpsys", "activity", "services", P)
+        if not re.search(r"state=PLAYING|state=3", d[d.find(P):]): raise RuntimeError("không phát nền: " + d[d.find(P):][:300])
+        if P not in n: raise RuntimeError("không có thông báo phát nhạc")
+        if "isForeground=true" not in fg: raise RuntimeError("dịch vụ không chạy nền")
+        adb("shell", "cmd", "media_session", "dispatch", "next"); time.sleep(2); adb("shell", "am", "start", "-n", P + "/.MainActivity"); time.sleep(2); return "có thông báo và nút điều khiển"
+    buoc("phát nền, nút trên thông báo", nen)
+    buoc("tệp FLAC, MP3, ALAC trên máy", "const r=[];for(const n of ['Đường về Trà Cổ','Lời ru đảo Vĩnh Thực','Sáu dây']){K('.nav[data-v=lib]');await D(400);K(TX('.alb',n));await D(300);$1('#t0').textContent='';K('#pa');r.push(n+': '+await PH(9000).then(()=>'được',()=>'KHÔNG'))}if(/KHÔNG/.test(r.slice(0,2).join()))throw Error(r.join('; '));return r.join('; ')")
+    buoc("tải tệp 7z có mật khẩu, giải nén, vào thư viện", "K('.nav[data-v=dl]');$1('#lk').value='http://10.0.2.2:8765/Ben-cau.7z';K('#lf .btn');await C(()=>$1('[data-o=pw]'),'hỏi mật khẩu');K('[data-o=pw]');await D(200);$1('dialog input').value='matkhau';K('dialog .btn.p');await C(()=>TX('.it','Đã giải nén 3 bài'),'giải nén');K('.nav[data-v=lib]');return await C(()=>TX('.alb','Bên cầu'),'vào thư viện').then(()=>'3 bài')")
+    buoc("phát bài vừa tải", "K(TX('.alb','Bên cầu'));await D(300);$1('#t0').textContent='';K('#pa');await PH()"); anh("2-album")
+    buoc("tải đa luồng, tạm dừng, tải tiếp", "K('.nav[data-v=dl]');$1('#lk').value='http://10.0.2.2:8765/To.wav';K('#lf .btn');await C(()=>TX('.it','To.wav'),'hiện tệp');await D(300);const b=TX('.it','To.wav').querySelector('[data-o=pause]');if(b){b.click();await C(()=>TX('.it','To.wav').querySelector('[data-o=resume]'),'dừng');await D(600);TX('.it','To.wav').querySelector('[data-o=resume]').click()}await C(()=>/Đã vào thư viện/.test(TX('.it','To.wav').textContent),'xong',60000);return (b?'có dừng ':'tải quá nhanh ')+TX('.it','To.wav').textContent"); anh("3-tai")
+    buoc("tệp tải về nguyên vẹn", lambda: (lambda a, b: "khớp" if a == b else (_ for _ in ()).throw(RuntimeError(a + " khác " + b)))(adb("shell", "md5sum", "'/sdcard/Music/Trong Veo/To.wav'").split(" ")[0], subprocess.run(["md5sum", str(to)], capture_output=True, text=True).stdout.split(" ")[0]))
+    buoc("radio thật", "K('.nav[data-v=radio]');await C(()=>document.querySelector('#rl [data-i]'),'danh sách kênh',30000);let ok=0;for(let i=0;i<4;i++){$1('#t0').textContent='';K('#rl [data-i=\"'+i+'\"]');ok+=await PH(15000).then(()=>1,()=>0)}if(!ok)throw Error('không kênh nào phát được');return ok+'/4 kênh phát được'"); anh("4-radio")
+    buoc("Internet Archive thật", "K('.nav[data-v=\"\"]');await D(200);K(TX('.menu button','Extension'));await C(()=>$1('[data-e]'),'ext');K('[data-e]');await C(()=>$1('#el .alb'),'danh sách',40000);K(TX('#es button','Netlabel'));await D(600);await C(()=>$1('#el .alb'),'danh sách 2',40000);K('#el .alb');await C(()=>$1('#ap')&&!$1('#ap').disabled,'album',30000);$1('#t0').textContent='';K('#ap');await PH(40000)"); anh("5-archive")
+    buoc("lời LRCLIB thật", "const r=await trongveo.call('onlineLyrics',{title:'Amazing Grace',artist:''});if(!r)throw Error('không có');return r.text.length+' ký tự'")
+    buoc("extension bị chặn ngoài khai báo", "return await trongveo.call('ext.fetch','internet-archive','https://example.com/').then(()=>{throw Error('lọt')},e=>e.message)")
+    js("K('.nav[data-v=\"\"]');await D(200);K(TX('.menu button','Cài đặt'))"); time.sleep(1); anh("6-cai-dat")
+except Exception as e: hong.append("dừng giữa chừng"); print("✖ dừng giữa chừng", repr(e)[:400]); anh("loi-cuoi")
+log = adb("logcat", "-d"); (A / "logcat.txt").write_text(log, encoding="utf8")
+if re.search(rf"FATAL EXCEPTION.*\n.*Process: {P}", log) or f"ANR in {P}" in log: hong.append("ứng dụng văng")
+if hong: print("\n".join("LOG " + x[:240] for x in log.splitlines() if re.search(r"AndroidRuntime|TrongVeo|ExoPlayer|chromium.*(ERROR|CONSOLE)|avc: +denied.*7z", x))[-9000:])
+print("KẾT QUẢ:", "HỎNG " + ", ".join(hong) if hong else "ĐẠT HẾT"); sys.stdout.flush(); os._exit(1 if hong else 0)

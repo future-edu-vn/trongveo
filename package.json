@@ -18,9 +18,21 @@
     "telegram": "^2.26.22"
   },
   "devDependencies": {
+    "assert": "^2.1.0",
+    "buffer": "^6.0.3",
+    "crypto-browserify": "^3.12.1",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
-    "playwright-core": "^1.66.1"
+    "esbuild": "^0.28.2",
+    "events": "^3.3.0",
+    "os-browserify": "^0.3.0",
+    "path-browserify": "^1.0.1",
+    "playwright-core": "^1.66.1",
+    "process": "^0.11.10",
+    "stream-browserify": "^3.0.0",
+    "string_decoder": "^1.4.0",
+    "util": "^0.12.5",
+    "vm-browserify": "^1.1.2"
   },
   "productName": "Trong Veo",
   "private": true,

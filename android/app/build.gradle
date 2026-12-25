@@ -1,0 +1,21 @@
+plugins { id 'com.android.application' }
+def ban = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
+android {
+    namespace 'vn.trongveo.app'
+    compileSdk 35
+    defaultConfig { applicationId 'vn.trongveo.app'; minSdk 26; targetSdk 35; versionName ban; versionCode((System.getenv('BUILD') ?: '1') as int) }
+    buildTypes { release { minifyEnabled false } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    packaging { jniLibs { useLegacyPackaging true } }   // lib7z.so là chương trình, phải được bung ra để chạy
+    lint { abortOnError false }
+}
+dependencies {
+    def m = '1.6.1'
+    implementation "androidx.media3:media3-exoplayer:$m"
+    implementation "androidx.media3:media3-exoplayer-hls:$m"
+    implementation "androidx.media3:media3-session:$m"
+    implementation "androidx.media3:media3-datasource-okhttp:$m"
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    implementation 'androidx.core:core:1.13.1'
+    implementation 'androidx.activity:activity:1.9.3'
+}

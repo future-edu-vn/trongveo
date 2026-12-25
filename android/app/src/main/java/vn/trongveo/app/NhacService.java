@@ -1,0 +1,103 @@
+package vn.trongveo.app;
+
+import android.app.PendingIntent;
+import android.content.Intent;
+import android.media.audiofx.*;
+import android.net.Uri;
+import android.os.*;
+import android.util.Base64;
+import androidx.annotation.*;
+import androidx.media3.common.*;
+import androidx.media3.common.util.UnstableApi;
+import androidx.media3.datasource.*;
+import androidx.media3.datasource.okhttp.OkHttpDataSource;
+import androidx.media3.exoplayer.*;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.extractor.DefaultExtractorsFactory;
+import androidx.media3.extractor.metadata.icy.IcyInfo;
+import androidx.media3.session.*;
+import java.io.*;
+import java.util.*;
+import java.util.concurrent.*;
+import org.json.*;
+
+/** Phát nhạc nền. Hàng đợi do giao diện giữ; ở đây chỉ có bài đang phát và bài kế để phát liền mạch. */
+@OptIn(markerClass = UnstableApi.class)
+public class NhacService extends MediaSessionService {
+    private static ExoPlayer may; private static MediaSession phien; private static final Map<String, JSONObject> NGUON = new ConcurrentHashMap<>(); private static int so;
+    private static DynamicsProcessing dp; private static Equalizer eqCu; private static JSONObject eqDat; private static float am = 1;
+
+    private static ExoPlayer may() {
+        if (may != null) return may;
+        DataSource.Factory web = new OkHttpDataSource.Factory((okhttp3.Call.Factory) Cau.HTTP).setUserAgent(Cau.UA), goc = new DefaultDataSource.Factory(Cau.ctx, web);
+        may = new ExoPlayer.Builder(Cau.ctx, new DefaultRenderersFactory(Cau.ctx).setEnableAudioFloatOutput(true).setEnableDecoderFallback(true)).setMediaSourceFactory(new DefaultMediaSourceFactory(() -> new Nguon(goc), new DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)))
+            .setAudioAttributes(new androidx.media3.common.AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true).setHandleAudioBecomingNoisy(true).setWakeMode(C.WAKE_MODE_NETWORK).build();
+        may.addListener(new Player.Listener() {
+            @Override public void onIsPlayingChanged(boolean p) { bao(); nhip(); }
+            @Override public void onPlayWhenReadyChanged(boolean p, int r) { bao(); }
+            @Override public void onPlaybackStateChanged(int s) { bao(); if (s == Player.STATE_ENDED) Cau.phat("a-het", new JSONObject()); }
+            @Override public void onMediaItemTransition(@Nullable MediaItem m, int r) { if (r == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && m != null) { if (may.getCurrentMediaItemIndex() > 0) may.removeMediaItems(0, may.getCurrentMediaItemIndex()); Cau.phat("a-sang", new JSONObject()); } }
+            @Override public void onPlayerError(@NonNull PlaybackException e) { try { Throwable c = e.getCause(); Cau.phat("a-loi", new JSONObject().put("m", c == null ? e.getErrorCodeName() : e.getErrorCodeName() + ": " + c.getMessage())); } catch (JSONException ignored) { } }
+            @Override public void onMetadata(@NonNull Metadata m) { for (int i = 0; i < m.length(); i++) if (m.get(i) instanceof IcyInfo x && x.title != null && !x.title.isEmpty()) try { Cau.phat("icy", x.title); MediaItem k = may.getCurrentMediaItem(); if (k != null) may.replaceMediaItem(may.getCurrentMediaItemIndex(), k.buildUpon().setMediaMetadata(k.mediaMetadata.buildUpon().setArtist(x.title).build()).build()); } catch (Exception ignored) { } }
+            @Override public void onAudioSessionIdChanged(int id) { eq(); }
+        });
+        return may;
+    }
+    private static final Runnable NHIP = () -> { bao(); nhip(); }; private static void nhip() { Cau.UI.removeCallbacks(NHIP); if (may != null && may.isPlaying()) Cau.UI.postDelayed(NHIP, 400); }
+    private static JSONObject tt() { try { long d = may().getDuration(); return new JSONObject().put("cur", may.getCurrentPosition() / 1000.0).put("dur", d == C.TIME_UNSET || may.isCurrentMediaItemLive() ? 0 : d / 1000.0).put("on", may.getPlayWhenReady() && may.getPlaybackState() != Player.STATE_IDLE && may.getPlaybackState() != Player.STATE_ENDED).put("play", may.isPlaying()); } catch (JSONException e) { throw new RuntimeException(e); } }
+    private static void bao() { Cau.phat("a-tt", tt()); }
+
+    private static MediaItem muc(JSONObject p) throws Exception {
+        String u = p.getString("url"); Uri uri; if (u.startsWith("tv:")) { String k = "n" + ++so; NGUON.put(k, new JSONObject(u.substring(3))); JSONObject o = NGUON.get(k); uri = o.optBoolean("radio") ? Uri.parse(o.getString("url")) : Uri.parse("tv://" + k + "/" + Uri.encode(o.optString("name", "a"))); } else { String f = Kho.duong(Cau.ctx, u); if (f == null) throw new IOException("Không tìm thấy tệp."); uri = Uri.fromFile(new File(f)); }
+        MediaMetadata.Builder m = new MediaMetadata.Builder().setTitle(p.optString("title")).setArtist(p.optString("artist")).setAlbumTitle(p.optString("album")); if (!u.startsWith("tv:")) { byte[] b = Kho.bia(Cau.ctx, u); if (b != null) m.setArtworkData(b, MediaMetadata.PICTURE_TYPE_FRONT_COVER); }
+        return new MediaItem.Builder().setUri(uri).setMediaId(u).setMediaMetadata(m.build()).build();
+    }
+    /** Chạy trên luồng giao diện và trả kết quả về luồng gọi. */
+    static Object lenh(String l, JSONObject p) throws Exception {
+        MediaItem m = l.equals("phat") || l.equals("sapPhat") && p.has("url") ? muc(p) : null; FutureTask<Object> t = new FutureTask<>(() -> {
+            ExoPlayer x = may(); switch (l) {
+                case "phat": x.setMediaItem(m); x.prepare(); x.play(); Cau.ctx.startService(new Intent(Cau.ctx, NhacService.class)); break;
+                case "sapPhat": if (x.getMediaItemCount() > 1) x.removeMediaItems(1, x.getMediaItemCount()); if (m != null && x.getMediaItemCount() == 1) x.addMediaItem(m); break;
+                case "dung": x.pause(); break;
+                case "tiep": if (x.getPlaybackState() == Player.STATE_IDLE) x.prepare(); if (x.getPlaybackState() == Player.STATE_ENDED) x.seekTo(0); x.play(); break;
+                case "tua": x.seekTo((long) (p.getDouble("s") * 1000)); break;
+                case "am": am = (float) p.getDouble("v"); x.setVolume(am); break;
+                case "eq": eqDat = p; eq(); break;
+            } return tt(); }); Cau.UI.post(t); try { return t.get(20, TimeUnit.SECONDS); } catch (ExecutionException e) { throw (Exception) e.getCause(); }
+    }
+    private static void eq() { // Android 9 trở lên: 10 dải đúng tần số; cũ hơn: ghép vào số dải máy có
+        try { if (dp != null) { dp.release(); dp = null; } if (eqCu != null) { eqCu.release(); eqCu = null; } if (eqDat == null || !eqDat.optBoolean("on") || may == null || may.getAudioSessionId() == C.AUDIO_SESSION_ID_UNSET) return; JSONArray g = eqDat.getJSONArray("g"); double max = 0; for (int i = 0; i < 10; i++) max = Math.max(max, g.getDouble(i)); int[] hz = {31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000};
+            if (Build.VERSION.SDK_INT >= 28) { DynamicsProcessing.Eq q = new DynamicsProcessing.Eq(true, true, 10); for (int i = 0; i < 10; i++) q.setBand(i, new DynamicsProcessing.EqBand(true, i == 9 ? 20000 : (float) (hz[i] * 1.414), (float) g.getDouble(i))); dp = new DynamicsProcessing(0, may.getAudioSessionId(), new DynamicsProcessing.Config.Builder(DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2, true, 10, false, 0, false, 0, false).setPreEqAllChannelsTo(q).setInputGainAllChannelsTo((float) (eqDat.optDouble("pre", 0) - max)).build()); dp.setEnabled(true); }
+            else { eqCu = new Equalizer(0, may.getAudioSessionId()); short[] r = eqCu.getBandLevelRange(); for (short b = 0; b < eqCu.getNumberOfBands(); b++) { double f = eqCu.getCenterFreq(b) / 1000.0; int k = 0; for (int i = 1; i < 10; i++) if (Math.abs(Math.log(hz[i] / f)) < Math.abs(Math.log(hz[k] / f))) k = i; eqCu.setBandLevel(b, (short) Math.max(r[0], Math.min(r[1], (g.getDouble(k) - max) * 100))); } eqCu.setEnabled(true); }
+        } catch (Exception e) { android.util.Log.w("TrongVeo", "equalizer", e); }
+    }
+
+    @Override public void onCreate() {
+        super.onCreate(); Cau.khoiDong(this);
+        Player x = new ForwardingPlayer(may()) {
+            @Override public @NonNull Commands getAvailableCommands() { return super.getAvailableCommands().buildUpon().addAll(COMMAND_SEEK_TO_NEXT, COMMAND_SEEK_TO_PREVIOUS, COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM).build(); }
+            @Override public boolean isCommandAvailable(int c) { return getAvailableCommands().contains(c); }
+            @Override public void seekToNext() { Cau.phat("a-lenh", "next"); } @Override public void seekToNextMediaItem() { seekToNext(); }
+            @Override public void seekToPrevious() { Cau.phat("a-lenh", "prev"); } @Override public void seekToPreviousMediaItem() { seekToPrevious(); }
+        };
+        setMediaNotificationProvider(new DefaultMediaNotificationProvider.Builder(this).build()); phien = new MediaSession.Builder(this, x).setSessionActivity(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE)).build(); addSession(phien);
+    }
+    @Override public MediaSession onGetSession(@NonNull MediaSession.ControllerInfo c) { return phien; }
+    @Override public void onTaskRemoved(@Nullable Intent i) { if (may != null) may.pause(); stopSelf(); }
+    @Override public void onDestroy() { if (phien != null) { phien.release(); phien = null; } if (may != null) { may.release(); may = null; } super.onDestroy(); }
+
+    /** tv://: link có kèm header riêng, hoặc tệp Telegram lấy từng khúc qua giao diện. */
+    private static final class Nguon implements DataSource {
+        final DataSource goc; private JSONObject o; private DataSpec sp; private long vt, con; private byte[] kh; private int i; private DataSource dang; private final List<TransferListener> tl = new ArrayList<>(); Nguon(DataSource.Factory f) { goc = f.createDataSource(); }
+        @Override public void addTransferListener(@NonNull TransferListener t) { goc.addTransferListener(t); }
+        @Override public long open(@NonNull DataSpec s) throws IOException {
+            sp = s; o = "tv".equals(s.uri.getScheme()) ? NGUON.get(s.uri.getHost()) : null; if (o == null) { dang = goc; return goc.open(s); } JSONObject t = o.optJSONObject("tg");
+            if (t == null) { Map<String, String> h = new HashMap<>(s.httpRequestHeaders); JSONObject H = o.optJSONObject("headers"); if (H != null) for (Iterator<String> k = H.keys(); k.hasNext(); ) { String n = k.next(); h.put(n, H.optString(n)); } dang = goc; return goc.open(s.buildUpon().setUri(o.optString("url")).setHttpRequestHeaders(h).build()); }
+            dang = null; long z = o.optLong("size"); vt = s.position; if (vt > z) throw new DataSourceException(PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE); con = s.length == C.LENGTH_UNSET ? z - vt : Math.min(s.length, z - vt); kh = null; return con;
+        }
+        @Override public int read(@NonNull byte[] b, int f, int n) throws IOException { if (dang != null) return dang.read(b, f, n); if (con <= 0) return C.RESULT_END_OF_INPUT; if (kh == null || i >= kh.length) { long p = vt - vt % 524288; try { kh = Base64.decode(Cau.hoi("tgChunk", new JSONObject(o.getJSONObject("tg").toString()).put("pos", p), 60), 0); } catch (JSONException e) { throw new IOException(e); } i = (int) (vt - p); if (i >= kh.length) throw new EOFException(); } int k = (int) Math.min(Math.min(n, con), kh.length - i); System.arraycopy(kh, i, b, f, k); i += k; vt += k; con -= k; return k; }
+        @Override public @Nullable Uri getUri() { return dang != null && o == null ? dang.getUri() : sp == null ? null : sp.uri; }
+        @Override public @NonNull Map<String, List<String>> getResponseHeaders() { return dang != null ? dang.getResponseHeaders() : Map.of(); }
+        @Override public void close() throws IOException { if (dang != null) dang.close(); dang = null; kh = null; }
+    }
+}

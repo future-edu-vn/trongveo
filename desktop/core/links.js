@@ -111,7 +111,7 @@ async function mediafireFolder(link, f) {
 }
 
 /* ---------- transfer.it (nền MEGA, mã hóa AES-CTR) ---------- */
-const b64u = s => Buffer.from(s, 'base64url');
+const b64u = s => Buffer.from(s.replace(/-/g, '+').replace(/_/g, '/'), 'base64'), b64url = b => b.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const xor8 = k => k.length >= 32 ? Buffer.from(k.subarray(0, 16).map((b, i) => b ^ k[16 + i])) : k.subarray(0, 16);
 function megaAttr(a, k) {
   let raw = b64u(a); if (raw.length % 16) raw = Buffer.concat([raw, Buffer.alloc(16 - raw.length % 16)]);
@@ -122,7 +122,7 @@ function megaAttr(a, k) {
 }
 async function mega(payload, xh, pw, f) {
   for (let i = 0; ; i++) {
-    const r = await f(`https://bt7.api.mega.co.nz/cs?id=${crypto.randomInt(1e9)}&x=${xh}${pw ? '&pw=' + pw : ''}`,
+    const r = await f(`https://bt7.api.mega.co.nz/cs?id=${Math.random() * 1e9 | 0}&x=${xh}${pw ? '&pw=' + pw : ''}`,
       { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify([payload]) });
     let d = await r.json(); if (Array.isArray(d)) d = d[0];
     if (typeof d !== 'number') return d;
@@ -132,7 +132,7 @@ async function mega(payload, xh, pw, f) {
     throw err(`transfer.it trả lỗi ${d}.`);
   }
 }
-const megaPw = (xh, p) => { const t = b64u(xh).subarray(-6); return crypto.pbkdf2Sync(p.trim(), Buffer.concat([t, t, t]), 1e5, 32, 'sha256').toString('base64url'); };
+const megaPw = (xh, p) => { const t = b64u(xh).subarray(-6); return b64url(crypto.pbkdf2Sync(p.trim(), Buffer.concat([t, t, t]), 1e5, 32, 'sha256')); };
 async function transferit(link, f, { password } = {}) {
   const xh = (new URL(link).pathname.match(/\/t\/([\w-]{12})/) || [])[1];
   if (!xh) throw err('Link transfer.it không đúng dạng.');
