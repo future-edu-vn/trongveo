@@ -13,6 +13,7 @@ function kind(link) {
   if (is('mediafire.com')) return /^\/(folder\/|\?)/.test(u.pathname + u.search) ? 'mediafire-folder' : 'mediafire';
   if (is('dropbox.com') || is('dropboxusercontent.com')) return 'dropbox';
   if (is('transfer.it')) return 'transferit';
+  if (is('mega.nz') || is('mega.co.nz') || is('mega.io')) return 'mega';
   if (is('t.me') || is('telegram.me')) return 'telegram';
   if (is('youtube.com') || is('youtu.be')) return 'youtube';
   return 'direct';
@@ -148,6 +149,21 @@ async function transferit(link, f, { password } = {}) {
   return { title: root && root.name, files };
 }
 
+/* ---------- mega.nz: link tệp và thư mục công khai, khóa giải mã nằm sau dấu # ---------- */
+function megaLink(link) { const u = new URL(link), h = decodeURIComponent(u.hash); let m = u.pathname.match(/^\/(file|folder)\/([\w-]{8})/); if (m) { const [k, ...r] = h.slice(1).split('/'); return { loai: m[1], id: m[2], khoa: k, con: r[0] === 'folder' ? r[1] : '', tep: r[0] === 'file' ? r[1] : '' }; } m = h.match(/^#(F?)!([\w-]{8})(?:!([\w-]+))?(?:!([\w-]{8}))?/); return m ? { loai: m[1] ? 'folder' : 'file', id: m[2], khoa: m[3] || '', con: m[4] || '', tep: '' } : null; }
+const MEGA = { '-2': 'Link MEGA không đúng dạng.', '-6': 'Link MEGA có quá nhiều người đang tải. Hãy thử lại sau.', '-9': 'Link MEGA không còn tồn tại.', '-11': 'Link MEGA không cho truy cập.', '-14': 'Khóa giải mã trong link MEGA chưa đúng.', '-16': 'Link MEGA đã bị gỡ.', '-17': 'MEGA báo mạng này đã dùng hết lượng tải miễn phí. Hãy đợi vài giờ rồi bấm tải tiếp.', '-18': 'Tệp trên MEGA tạm thời chưa truy cập được. Hãy thử lại sau.' };
+async function megaNz(payload, n, f) { for (let i = 0; ; i++) { const r = await f(`https://g.api.mega.co.nz/cs?id=${Math.random() * 1e9 | 0}${n ? '&n=' + n : ''}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify([payload]) }); let d; try { d = await r.json(); } catch { d = r.status >= 500 ? -3 : null; } if (Array.isArray(d)) d = d[0]; if (d && typeof d === 'object') { if (typeof d.e === 'number' && d.e < 0) d = d.e; else return d; } if ((d === -3 || d === -4) && i < 5) { await new Promise(s => setTimeout(s, 1000 * 2 ** i)); continue; } throw err(MEGA[d] || `MEGA trả lỗi ${d ?? r.status}.`); } }
+const moKhoa = (k, m) => { const d = crypto.createDecipheriv('aes-128-ecb', m, null).setAutoPadding(false); return Buffer.concat([d.update(k), d.final()]); }, khoaTep = k => ({ key: xor8(k).toString('hex'), nonce: k.subarray(16, 24).toString('hex') });
+async function megaNzResolve(link, f) {
+  const l = megaLink(link); if (!l) throw err('Link MEGA không đúng dạng.'); if (!l.khoa) throw err('Link MEGA thiếu khóa giải mã. Hãy chép cả phần sau dấu #.'); const kh = b64u(l.khoa);
+  if (l.loai === 'file') { if (kh.length !== 32) throw err(MEGA[-14]); const r = await megaNz({ a: 'g', p: l.id }, '', f), at = r.at && megaAttr(r.at, kh); if (!at) throw err(MEGA[-14]); return { files: [{ name: at.n, size: r.s, dir: [], url: null, mega: { p: l.id }, crypt: khoaTep(kh) }] }; }
+  if (kh.length !== 16) throw err(MEGA[-14]); const r = await megaNz({ a: 'f', c: 1, r: 1, ca: 1 }, l.id, f), by = {}, files = [];
+  for (const n of r.f || []) { let k = null, at = null; for (const p of String(n.k || '').split('/')) try { const x = moKhoa(b64u(p.split(':').pop()), kh); if (x.length !== (n.t ? 16 : 32)) continue; const a = megaAttr(n.a, x); if (a) { k = x; at = a; break; } } catch {} by[n.h] = { ...n, key: k, name: at && at.n }; }
+  const all = Object.values(by), goc = by[l.con] || all.find(n => n.t && !by[n.p]); if (goc && !goc.key) throw err(MEGA[-14]);
+  for (const n of all) if (n.t === 0 && n.key && (!l.tep || n.h === l.tep)) { const dir = []; let p = by[n.p]; while (p && p !== goc) { dir.unshift(p.name || p.h); p = by[p.p]; } if (!p && !l.tep) continue; files.push({ name: n.name || n.h, size: n.s, dir: l.tep ? [] : dir, url: null, mega: { n: l.id, h: n.h }, crypt: khoaTep(n.key) }); }
+  if (!files.length) throw err('Thư mục MEGA này trống.'); files.sort((a, b) => [...a.dir, a.name].join('/').localeCompare([...b.dir, b.name].join('/'), 'vi', { numeric: true })); return { title: l.tep ? '' : goc && goc.name, files };
+}
+
 /* ---------- Chung ---------- */
 function dropbox(link) {
   const u = new URL(link); if (u.hostname.endsWith('dropbox.com')) u.searchParams.set('dl', '1');
@@ -160,6 +176,7 @@ async function resolve(link, { fetch: f = fetch, password } = {}) {
     case 'mediafire-folder': return mediafireFolder(link, f);
     case 'dropbox': return dropbox(link);
     case 'transferit': return transferit(link, f, { password });
+    case 'mega': return megaNzResolve(link, f);
     case 'direct': return { files: [{ url: link, name: null }] };
     case 'telegram': throw err('Link Telegram: mở mục Telegram để xem và tải album.', 'TELEGRAM');
     case 'youtube': throw err('Ứng dụng chỉ phát YouTube trong mục YouTube, không tải về.', 'YOUTUBE');
@@ -168,8 +185,9 @@ async function resolve(link, { fetch: f = fetch, password } = {}) {
 }
 // Link tạm (MediaFire, MEGA) phải xin lại ngay trước khi tải và khi hết hạn
 async function freshUrl(file, f = fetch) {
+  if (file.mega && !file.mega.xh) { const g = (await megaNz({ a: 'g', g: 1, ssl: 2, ...(file.mega.p ? { p: file.mega.p } : { n: file.mega.h }) }, file.mega.n, f)).g; if (!g) throw err(MEGA[-17]); return String(g).replace(/^http:/, 'https:'); }
   if (file.mega) return (await mega({ a: 'g', n: file.mega.h, g: 1, ssl: 1 }, file.mega.xh, file.mega.pw, f)).g;
   if (file.page) return (await mediafire(file.page, f)).files[0].url;
   return file.url;
 }
-module.exports = { kind, extract, resolve, freshUrl, nameFrom, driveFolder, driveUrl, driveId, parseDriveFolder, parseMediafire, megaAttr, xor8, unhtml, UA };
+module.exports = { megaLink, kind, extract, resolve, freshUrl, nameFrom, driveFolder, driveUrl, driveId, parseDriveFolder, parseMediafire, megaAttr, xor8, unhtml, UA };

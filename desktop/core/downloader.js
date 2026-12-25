@@ -77,7 +77,7 @@ class Downloader extends EventEmitter {
     }
   }
   split(j) {
-    const n = j.ranges ? Math.max(1, Math.min(this.threads, Math.ceil(j.size / MIN_SEG))) : 1;
+    const n = j.ranges ? Math.max(1, Math.min(j.file.mega ? Math.min(6, this.threads) : this.threads, Math.ceil(j.size / MIN_SEG))) : 1;
     let step = Math.ceil(j.size / n / 4096) * 4096 || 4096; j.segs = []; // bội số 4096: hợp với AES-CTR và Telegram
     if (!j.size || n === 1) { j.segs = [{ a: 0, b: j.size || null, p: 0 }]; return; }
     for (let a = 0; a < j.size; a += step) j.segs.push({ a, b: Math.min(a + step, j.size), p: a });
@@ -107,6 +107,7 @@ class Downloader extends EventEmitter {
           else if (s.p) { j.done -= s.p; s.p = pos = 0; }
           const r = await this.fetch(u, { headers: h, signal: sig });
           if (j.ranges && !j.file.crypt && r.status !== 206) throw Object.assign(Error(`Máy chủ trả lỗi ${r.status}.`), { status: r.status });
+          if (r.status === 509) { stop.abort(); throw Error('MEGA báo mạng này đã dùng hết lượng tải miễn phí. Hãy đợi vài giờ rồi bấm tải tiếp, phần đã tải vẫn giữ.'); }
           if (!r.ok) throw Object.assign(Error(`Máy chủ trả lỗi ${r.status}.`), { status: r.status });
           const dec = j.file.crypt && ctr(j.file.crypt, pos); let skip = s.p - pos;
           for await (let c of r.body) {
@@ -120,7 +121,7 @@ class Downloader extends EventEmitter {
           if (s.p < s.b) throw Error('Kết nối bị ngắt giữa chừng.');
           return;
         } catch (e) {
-          if (sig.aborted) return;
+          if (/^MEGA báo/.test(e.message)) throw e; if (sig.aborted) return;
           if (s.p > from) tries = 0; // có tiến triển thì đếm lại từ đầu
           if (++tries > 5) throw e;
           if ([401, 403, 410, 509].includes(e.status) && (j.file.page || j.file.mega)) url = await L.freshUrl(j.file, this.fetch);
