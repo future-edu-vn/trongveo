@@ -56,6 +56,7 @@ final class Cau {
             case "http": return http(p);
             case "mo": { Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(p.getString("url"))); i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); ctx.startActivity(i); return null; }
             case "chonTep": { Intent i = a.goi(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)); if (i == null || i.getData() == null) return null; try (InputStream in = ctx.getContentResolver().openInputStream(i.getData())) { return new String(Kho.docHet(in, 1 << 20), StandardCharsets.UTF_8); } }
+            case "vu": return NhacService.vu();
             case "doTieng": return NhacService.doTieng();
             case "chanDoan": { String s = NhacService.chanDoan(); UI.post(() -> ((ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Trong Veo", s))); return s; }
             case "xinQuyen": UI.post(() -> { if (a != null) a.xinQuyen(); }); return null;
@@ -78,6 +79,7 @@ final class Cau {
             b.method(m, body != null ? RequestBody.create(body.getBytes(StandardCharsets.UTF_8)) : m.equals("POST") ? RequestBody.create(new byte[0]) : null);
             try (Response r = c.newCall(b.build()).execute()) {
                 if (hosts != null && r.isRedirect() && r.header("Location") != null) { url = u.resolve(r.header("Location")).toString(); continue; }
+                if (p.optBoolean("b64") && r.code() == 200 && H != null && !H.optString("range").isEmpty() && !r.header("Content-Type", "").startsWith("text/html")) { JSONObject h = new JSONObject(); for (String n : r.headers().names()) h.put(n.toLowerCase(Locale.ROOT), r.header(n)); return new JSONObject().put("status", 200).put("url", r.request().url().toString()).put("headers", h).put("body", ""); } // máy chủ không chịu trả từng đoạn: đừng kéo cả tệp
                 JSONObject h = new JSONObject(); for (String n : r.headers().names()) h.put(n.toLowerCase(Locale.ROOT), r.header(n));
                 return new JSONObject().put("status", r.code()).put("url", r.request().url().toString()).put("headers", h).put("body", p.optBoolean("b64") ? Base64.encodeToString(Kho.docHet(r.body().byteStream(), 8 << 20), Base64.NO_WRAP) : new String(Kho.docHet(r.body().byteStream(), 8 << 20), StandardCharsets.UTF_8));
             }

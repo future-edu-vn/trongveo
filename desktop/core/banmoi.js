@@ -1,0 +1,4 @@
+// Hỏi GitHub xem đã phát hành bản mới chưa. Không gửi gì ngoài yêu cầu đọc trang phát hành.
+const so = v => String(v || '').replace(/^v/i, '').split(/[.-]/).slice(0, 3).map(x => parseInt(x) || 0), hon = (a, b) => { a = so(a); b = so(b); for (let i = 0; i < 3; i++) if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0); return false; };
+async function banMoi(nay, f) { const r = await f('https://api.github.com/repos/future-edu-vn/trongveo/releases/latest', { headers: { 'user-agent': 'TrongVeo/' + nay, accept: 'application/vnd.github+json' } }); if (r.status === 404) return null; if (!r.ok) throw Error(`Không hỏi được bản mới (${r.status}).`); const j = await r.json(), u = String(j.html_url || ''); return hon(j.tag_name, nay) && u.startsWith('https://github.com/future-edu-vn/trongveo/') ? { ban: String(j.tag_name).replace(/^v/i, ''), url: u } : null; }
+module.exports = { banMoi, hon };

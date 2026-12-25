@@ -73,6 +73,8 @@ public class NhacService extends MediaSessionService {
         int m = d.length / 2 / k, tr = 0, nhay = 0; double t = 0; byte[] mot = new byte[m * 2]; for (int i = 0; i < m; i++) { int o = i * 2 * k; short s = (short) (d[o] & 255 | d[o + 1] << 8); mot[i * 2] = d[o]; mot[i * 2 + 1] = d[o + 1]; t += (double) s * s; if (i > 0 && Math.abs(s - tr) > 20000) nhay++; tr = s; }
         return new JSONObject().put("hz", hz).put("muc", m == 0 ? 0 : Math.round(Math.sqrt(t / m))).put("nhay", nhay).put("mau", m).put("tong", tongV).put("pcm", Base64.encodeToString(mot, Base64.NO_WRAP));
     }
+    /** Mức hai kênh trong khoảng 50 ms vừa giải mã, 0 đến 1, cho đồng hồ VU. */
+    static JSONArray vu() throws JSONException { double[] t = new double[2]; int m; synchronized (VONG) { int k = Math.max(1, kenhV), n = Math.min(soV, tanV / 20 * 2 * k); n -= n % (2 * k); m = n / 2 / k; for (int i = 0; i < m; i++) for (int c = 0; c < 2; c++) { int o = Math.floorMod(vtV - n + i * 2 * k + (k > 1 ? c * 2 : 0), VONG.length); short s = (short) (VONG[o] & 255 | VONG[(o + 1) % VONG.length] << 8); t[c] += (double) s * s; } } return new JSONArray().put(m == 0 ? 0 : Math.sqrt(t[0] / m) / 32768).put(m == 0 ? 0 : Math.sqrt(t[1] / m) / 32768); }
     private static final ArrayDeque<String> NK = new ArrayDeque<>();
     static void ghi(String s) { synchronized (NK) { NK.add(new java.text.SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(new Date()) + " " + s); if (NK.size() > 80) NK.poll(); } }
     /** Thông tin kỹ thuật để gửi khi báo lỗi phát nhạc. Không có tên bài, đường dẫn hay tài khoản. */
@@ -96,8 +98,8 @@ public class NhacService extends MediaSessionService {
     }
     static Object lenh(String l, JSONObject p) throws Exception {
         int luot = l.equals("phat") ? LUOT.incrementAndGet() : LUOT.get(); MediaItem m = l.equals("phat") || l.equals("sapPhat") && p.has("url") ? muc(p, EP.contains(p.getString("url"))) : null; FutureTask<Object> t = new FutureTask<>(() -> {
-            ExoPlayer x = may(); if (m != null && LUOT.get() != luot) return tt(); if (l.equals("phat")) DANG = p; if (l.equals("sapPhat")) SAP = p; switch (l) {
-                case "phat": x.setMediaItem(m); x.prepare(); x.play(); Cau.ctx.startService(new Intent(Cau.ctx, NhacService.class)); break;
+            ExoPlayer x = may(); if (m != null && LUOT.get() != luot) return tt(); if (l.equals("phat")) DANG = p; if (l.equals("sapPhat")) SAP = p; if (l.equals("trangThai")) { JSONObject o = tt(); return may.getMediaItemCount() > 0 && DANG != null ? o.put("ma", DANG.optString("ma")) : o; } switch (l) {
+                case "phat": x.setMediaItem(m, (long) (p.optDouble("tu", 0) * 1000)); x.prepare(); x.play(); Cau.ctx.startService(new Intent(Cau.ctx, NhacService.class)); break;
                 case "sapPhat": if (x.getMediaItemCount() > 1) x.removeMediaItems(1, x.getMediaItemCount()); if (m != null && x.getMediaItemCount() == 1) x.addMediaItem(m); break;
                 case "dung": x.pause(); break;
                 case "tiep": if (x.getPlaybackState() == Player.STATE_IDLE) x.prepare(); if (x.getPlaybackState() == Player.STATE_ENDED) x.seekTo(0); x.play(); break;
@@ -129,16 +131,17 @@ public class NhacService extends MediaSessionService {
 
     /** tv://: link có kèm header riêng, hoặc tệp Telegram lấy từng khúc qua giao diện. */
     private static final class Nguon implements DataSource {
-        final DataSource goc; private JSONObject o; private DataSpec sp; private long vt, con; private byte[] kh; private int i; private DataSource dang; private final List<TransferListener> tl = new ArrayList<>(); Nguon(DataSource.Factory f) { goc = f.createDataSource(); }
+        final DataSource goc; private JSONObject o; private DataSpec sp; private long vt, con; private byte[] kh; private int i; private DataSource dang; private InputStream xa; private final List<TransferListener> tl = new ArrayList<>(); Nguon(DataSource.Factory f) { goc = f.createDataSource(); }
         @Override public void addTransferListener(@NonNull TransferListener t) { goc.addTransferListener(t); }
         @Override public long open(@NonNull DataSpec s) throws IOException {
-            sp = s; o = "tv".equals(s.uri.getScheme()) ? NGUON.get(s.uri.getHost()) : null; if (o == null) { dang = goc; return goc.open(s); } JSONObject t = o.optJSONObject("tg");
+            sp = s; o = "tv".equals(s.uri.getScheme()) ? NGUON.get(s.uri.getHost()) : null; if (o == null) { dang = goc; return goc.open(s); } JSONObject t = o.optJSONObject("tg"); xa = null;
+            if (o.optBoolean("xa") && !o.optBoolean("lien")) { dang = null; JSONObject z = o.optJSONObject("z"); long d = z == null ? o.optLong("size") : z.optLong("u"); vt = s.position; if (vt > d) throw new DataSourceException(PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE); con = s.length == C.LENGTH_UNSET ? d - vt : Math.min(s.length, d - vt); if (con > 0) xa = NgheXa.mo(o, vt, con); return con; }
             if (t == null) { Map<String, String> h = new HashMap<>(s.httpRequestHeaders); JSONObject H = o.optJSONObject("headers"); if (H != null) for (Iterator<String> k = H.keys(); k.hasNext(); ) { String n = k.next(); h.put(n, H.optString(n)); } dang = goc; return goc.open(s.buildUpon().setUri(o.optString("url")).setHttpRequestHeaders(h).build()); }
             dang = null; long z = o.optLong("size"); vt = s.position; if (vt > z) throw new DataSourceException(PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE); con = s.length == C.LENGTH_UNSET ? z - vt : Math.min(s.length, z - vt); kh = null; return con;
         }
-        @Override public int read(@NonNull byte[] b, int f, int n) throws IOException { if (dang != null) return dang.read(b, f, n); if (con <= 0) return C.RESULT_END_OF_INPUT; if (kh == null || i >= kh.length) { long p = vt - vt % 524288; try { kh = Base64.decode(Cau.hoi("tgChunk", new JSONObject(o.getJSONObject("tg").toString()).put("pos", p), 60), 0); } catch (JSONException e) { throw new IOException(e); } i = (int) (vt - p); if (i >= kh.length) throw new EOFException(); } int k = (int) Math.min(Math.min(n, con), kh.length - i); System.arraycopy(kh, i, b, f, k); i += k; vt += k; con -= k; return k; }
+        @Override public int read(@NonNull byte[] b, int f, int n) throws IOException { if (dang != null) return dang.read(b, f, n); if (con <= 0) return C.RESULT_END_OF_INPUT; if (xa != null) { int k = xa.read(b, f, (int) Math.min(n, con)); if (k < 0) throw new EOFException("Kết nối bị ngắt giữa chừng."); vt += k; con -= k; return k; } if (kh == null || i >= kh.length) { long p = vt - vt % 524288; try { kh = Base64.decode(Cau.hoi("tgChunk", new JSONObject(o.getJSONObject("tg").toString()).put("pos", p), 60), 0); } catch (JSONException e) { throw new IOException(e); } i = (int) (vt - p); if (i >= kh.length) throw new EOFException(); } int k = (int) Math.min(Math.min(n, con), kh.length - i); System.arraycopy(kh, i, b, f, k); i += k; vt += k; con -= k; return k; }
         @Override public @Nullable Uri getUri() { return dang != null && o == null ? dang.getUri() : sp == null ? null : sp.uri; }
         @Override public @NonNull Map<String, List<String>> getResponseHeaders() { return dang != null ? dang.getResponseHeaders() : Map.of(); }
-        @Override public void close() throws IOException { if (dang != null) dang.close(); dang = null; kh = null; }
+        @Override public void close() throws IOException { if (dang != null) dang.close(); dang = null; kh = null; if (xa != null) { xa.close(); xa = null; } }
     }
 }
