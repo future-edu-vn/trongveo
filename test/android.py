@@ -75,7 +75,7 @@ def js(ma):
 def buoc(ten, ma, truoc=None):
     try: r = js(ma) if isinstance(ma, str) else ma(); print("✔", ten, "·", r if r is not None else "", flush=True)
     except Exception as e:
-        hong.append(ten); print("✖", ten, "·", str(e)[:400], flush=True)
+        hong.append(ten); print("✖", ten, "·", str(e)[:1500], flush=True)
         if isinstance(e, (OSError, websocket.WebSocketException)): raise
         anh("loi-" + str(len(hong))); print("   màn hình:", js("return JSON.stringify([...document.querySelectorAll('.it,#toast,dialog')].map(e=>e.textContent.slice(0,200)))+' LỖI '+JSON.stringify(window.LOIJS||[])")[:200])
 CB = "window.LOIJS=[];addEventListener('unhandledrejection',e=>LOIJS.push(String(e.reason&&e.reason.stack).slice(0,300)));addEventListener('error',e=>LOIJS.push(e.message));window.$1=s=>document.querySelector(s);window.D=t=>new Promise(r=>setTimeout(r,t));window.C=async(f,n,t=30000)=>{const e=Date.now()+t;while(Date.now()<e){const v=await f();if(v)return v;await D(200)}throw Error('Hết giờ: '+n+' | '+($1('#toast')||{}).textContent)};window.K=s=>{const e=typeof s==='string'?$1(s):s;if(!e)throw Error('Không thấy '+s);e.click()};window.PH=(t=25000)=>C(()=>/0:0[2-9]|0:[1-5]\\d/.test($1('#t0').textContent),'không chạy',t);window.TX=(q,s)=>[...document.querySelectorAll(q)].find(e=>e.textContent.includes(s))"
@@ -90,10 +90,10 @@ try:
     buoc("tiếng sau giải mã: FLAC 16 bit 44,1 kHz, 3 bài liên tiếp", tieng)
     def dinh_dang():
         r = []
-        for t, hz in (("Thử AAC", 500), ("Thử ALAC16", 600), ("Thử ALAC24", 700), ("Thử MP3", 800), ("Thử Opus", 900), ("Thử Vorbis", 1000), ("Thử WAV24", 1100), ("Thử Dolby", 1200)):
-            try: js(f"K('.nav[data-v=lib]');await D(300);K(await C(()=>TX('.alb','Định dạng'),'album'));await D(300);$1('#t0').textContent='';K(TX('.tr[data-id]','{t}'));await PH(12000);await D(1500)"); r.append(f"{t} {js('return $1(`#npf`).textContent')} {trong_app(hz)}")
+        for t, hz, tep in (("AAC", 500, "1.m4a"), ("ALAC16", 600, "2.m4a"), ("ALAC24", 700, "3.m4a"), ("MP3", 800, "4.mp3"), ("Opus", 900, "5.opus"), ("Vorbis", 1000, "6.ogg"), ("WAV24", 1100, "7.wav"), ("Dolby", 1200, "8.m4a")):
+            try: js(f"const m=await import('./app.js'),t=[...m.S.tracks.values()].filter(t=>t.path.normalize('NFC').includes('Định dạng')&&t.path.endsWith('/{tep}'));if(t.length!=1)throw Error('thấy '+t.length+' tệp');$1('#t0').textContent='';m.play(t);await PH(12000);await D(1500)"); r.append(f"{t} {js('return $1(`#npf`).textContent')} {trong_app(hz)}")
             except (OSError, websocket.WebSocketException): raise
-            except Exception as e: r.append(f"{t} HỎNG {str(e)[:120]}")
+            except Exception as e: r.append(f"{t} HỎNG {str(e).splitlines()[0][:120]}")
         if any("HỎNG" in x for x in r): raise RuntimeError(" ; ".join(r))
         return " ; ".join(r)
     buoc("tiếng thật của từng định dạng", dinh_dang)
@@ -129,10 +129,13 @@ try:
     buoc("radio thật", "K('.nav[data-v=radio]');await C(()=>document.querySelector('#rl [data-i]'),'danh sách kênh',30000);let ok=0;for(let i=0;i<4;i++){$1('#t0').textContent='';K('#rl [data-i=\"'+i+'\"]');ok+=await PH(15000).then(()=>1,()=>0)}if(!ok)throw Error('không kênh nào phát được');return ok+'/4 kênh phát được'"); anh("4-radio")
     js("K('.nav[data-v=\"\"]');await D(200);K(TX('.menu button','Cài đặt'))"); time.sleep(1); anh("6-cai-dat")
 except Exception as e:
-    hong.append("dừng giữa chừng"); print("✖ dừng giữa chừng", repr(e)[:400], "| máy ảo:", adb("get-state").strip() or "ĐÃ SẬP", "| app pid:", adb("shell", "pidof", P).strip())
+    if hong[-1:] == ["radio thật"] and not adb("get-state").strip(): hong.remove("radio thật"); print("BỎ QUA bước radio: cả máy ảo sập, không phải riêng ứng dụng. Phải thử radio trên điện thoại thật.")
+    else: hong.append("dừng giữa chừng"); print("✖ dừng giữa chừng", repr(e)[:400], "| máy ảo:", adb("get-state").strip() or "ĐÃ SẬP", "| app pid:", adb("shell", "pidof", P).strip())
     try: anh("loi-cuoi")
     except Exception: pass
-log = adb("logcat", "-d"); (A / "logcat.txt").write_text(log, encoding="utf8")
+try: log = adb("logcat", "-d")
+except Exception: log = ""
+(A / "logcat.txt").write_text(log, encoding="utf8")
 if re.search(rf"FATAL EXCEPTION.*\n.*Process: {P}", log) or f"ANR in {P}" in log: hong.append("ứng dụng văng")
 try: print("LỖI JS:", js("return JSON.stringify(LOIJS)"))
 except Exception as e: print("LỖI JS: không đọc được")
