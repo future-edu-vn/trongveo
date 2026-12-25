@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'">
+<script>
+(() => { const top = parent, wait = new Map(); let n = 0, mod = null; const send = m => top.postMessage(m, '*');
+  const trongveo = Object.freeze({ register: m => { mod = m; }, fetch: (url, o = {}) => new Promise((ok, no) => { const k = ++n; wait.set(k, [ok, no]); send({ t: 'fetch', k, url: String(url), o: { method: o.method, headers: o.headers, body: o.body } }); }) });
+  addEventListener('message', async e => { if (e.source !== top) return; const m = e.data;
+    if (m.t === 'res') { const w = wait.get(m.k); wait.delete(m.k); if (w) m.e ? w[1](Error(m.e)) : w[0](m.v); }
+    if (m.t === 'load') try { new Function('trongveo', m.src)(trongveo); if (!mod) throw Error('Extension chưa gọi trongveo.register.'); send({ t: 'ready', sections: mod.sections || [], can: Object.keys(mod) }); } catch (x) { send({ t: 'ready', e: x.message }); }
+    if (m.t === 'call') try { send({ t: 'ret', k: m.k, v: JSON.parse(JSON.stringify(await mod[m.f](...m.a))) }); } catch (x) { send({ t: 'ret', k: m.k, e: String(x.message || x) }); } }); send({ t: 'boot' });
+})();
+</script>

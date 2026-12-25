@@ -1,0 +1,66 @@
+Unicode true
+ManifestDPIAware true
+!include MUI2.nsh
+Name "Trong Veo"
+OutFile "../dist/TrongVeo-${VER}-setup.exe"
+InstallDir "$LOCALAPPDATA\Programs\TrongVeo"
+InstallDirRegKey HKCU "Software\TrongVeo" "Dir"
+RequestExecutionLevel user
+SetCompressor /SOLID lzma
+BrandingText "Trong Veo ${VER}"
+!define UN "Software\Microsoft\Windows\CurrentVersion\Uninstall\TrongVeo"
+!define MUI_ICON "icon.ico"
+!define MUI_UNICON "icon.ico"
+!define MUI_FINISHPAGE_RUN "$INSTDIR\TrongVeo.exe"
+!insertmacro MUI_PAGE_DIRECTORY
+!insertmacro MUI_PAGE_INSTFILES
+!insertmacro MUI_PAGE_FINISH
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "Vietnamese"
+VIProductVersion "${VER}.0"
+VIAddVersionKey /LANG=1066 "ProductName" "Trong Veo"
+VIAddVersionKey /LANG=1066 "FileDescription" "Trong Veo"
+VIAddVersionKey /LANG=1066 "FileVersion" "${VER}"
+VIAddVersionKey /LANG=1066 "LegalCopyright" "Đặng Ngọc Sơn"
+!macro CLOSE
+  retry_${__LINE__}:
+  ClearErrors
+  IfFileExists "$INSTDIR\TrongVeo.exe" 0 +4
+  FileOpen $0 "$INSTDIR\TrongVeo.exe" a
+  FileClose $0
+  IfErrors 0 +2
+  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Trong Veo đang mở. Hãy đóng ứng dụng rồi bấm Thử lại." IDRETRY -5
+  IfErrors 0 +2
+  Abort
+!macroend
+Section
+  !insertmacro CLOSE
+  IfFileExists "$INSTDIR\TrongVeo.exe" 0 +4
+  RMDir /r "$INSTDIR\resources"
+  RMDir /r "$INSTDIR\locales"
+  Delete "$INSTDIR\*.dll"
+  SetOutPath "$INSTDIR"
+  File /r "../dist/win-unpacked/*"
+  WriteUninstaller "$INSTDIR\Go cai dat.exe"
+  CreateShortCut "$SMPROGRAMS\Trong Veo.lnk" "$INSTDIR\TrongVeo.exe"
+  CreateShortCut "$DESKTOP\Trong Veo.lnk" "$INSTDIR\TrongVeo.exe"
+  WriteRegStr HKCU "Software\TrongVeo" "Dir" "$INSTDIR"
+  WriteRegStr HKCU "${UN}" "DisplayName" "Trong Veo"
+  WriteRegStr HKCU "${UN}" "DisplayVersion" "${VER}"
+  WriteRegStr HKCU "${UN}" "Publisher" "Đặng Ngọc Sơn"
+  WriteRegStr HKCU "${UN}" "DisplayIcon" "$INSTDIR\TrongVeo.exe"
+  WriteRegStr HKCU "${UN}" "UninstallString" '"$INSTDIR\Go cai dat.exe"'
+  WriteRegDWORD HKCU "${UN}" "NoModify" 1
+  WriteRegDWORD HKCU "${UN}" "NoRepair" 1
+SectionEnd
+Section Uninstall
+  !insertmacro CLOSE
+UNFILES
+  Delete "$INSTDIR\Go cai dat.exe"
+  RMDir "$INSTDIR"
+  Delete "$SMPROGRAMS\Trong Veo.lnk"
+  Delete "$DESKTOP\Trong Veo.lnk"
+  DeleteRegKey HKCU "Software\TrongVeo"
+  DeleteRegKey HKCU "${UN}"
+SectionEnd

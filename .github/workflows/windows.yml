@@ -1,0 +1,36 @@
+name: Windows
+on:
+  push: { branches: [main], paths-ignore: ["android/**", "**.md"] }
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: "win-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: bash tools/lay-cong-cu.sh
+      - run: npm ci --no-audit --no-fund && node node_modules/electron/install.js
+      - name: Thử lõi
+        run: export PATH="$PWD/bin/win:$PATH"; npm test
+      - name: Đóng bộ cài
+        run: |
+          npx electron-builder --win dir --x64 --publish never
+          M="/c/Program Files (x86)/NSIS/makensis.exe"; [ -f "$M" ] || choco install nsis -y --no-progress
+          python build/dong-goi.py "C:/Program Files (x86)/NSIS/makensis.exe"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: TrongVeo-Windows, path: dist/*-setup.exe }
+      - name: Cài thật và bấm thử
+        run: |
+          export MSYS2_ARG_CONV_EXCL='*'; ./dist/*-setup.exe /S; E="$LOCALAPPDATA/Programs/TrongVeo/TrongVeo.exe"; for i in $(seq 60); do [ -f "$LOCALAPPDATA/Programs/TrongVeo/Go cai dat.exe" ] && break; sleep 2; done; ls -la "$E"
+          export MSYS2_ARG_CONV_EXCL=; export PATH="$PWD/bin/win:$PATH"; bash test/tao-mau.sh "$RUNNER_TEMP/nhac"
+          GOM_EXE="$(cygpath -w "$E")" GOM_MUSIC="$(cygpath -w "$RUNNER_TEMP/nhac")" node test/ui.test.js
+      - name: Thử với máy chủ thật
+        if: success() || failure()
+        continue-on-error: true
+        run: GOM_EXE="$(cygpath -w "$LOCALAPPDATA/Programs/TrongVeo/TrongVeo.exe")" node test/mang.test.js
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with: { name: anh-thu, path: anh/ }

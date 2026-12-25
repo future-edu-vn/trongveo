@@ -1,0 +1,72 @@
+{
+  "name": "trong-veo",
+  "version": "0.1.1",
+  "description": "Tải, gom và nghe nhạc lossless từ nhiều nguồn",
+  "main": "desktop/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/core.test.js",
+    "dist": "electron-builder --win dir && python3 build/dong-goi.py makensis"
+  },
+  "author": "Đặng Ngọc Sơn",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@fontsource/be-vietnam-pro": "^5.3.1",
+    "node-taglib-sharp": "^6.0.3",
+    "qrcode": "^1.5.4",
+    "telegram": "^2.26.22"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.66.1"
+  },
+  "productName": "Trong Veo",
+  "private": true,
+  "build": {
+    "appId": "vn.trongveo.app",
+    "productName": "Trong Veo",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "desktop/**",
+      "ui/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "bin/win",
+        "to": "bin"
+      },
+      {
+        "from": "GIAY-PHEP.txt",
+        "to": "GIAY-PHEP.txt"
+      }
+    ],
+    "electronLanguages": [
+      "vi",
+      "en-US"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "ui/icon.png",
+      "executableName": "TrongVeo"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "TrongVeo-${version}-setup.${ext}",
+      "shortcutName": "Trong Veo",
+      "installerLanguages": [
+        "vi_VN"
+      ],
+      "language": "1066"
+    },
+    "npmRebuild": false
+  }
+}
