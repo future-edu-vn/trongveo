@@ -78,7 +78,7 @@ final class Kho {
             chep(f, x); quet.add(x.getPath()); File lrc = new File(f.getParentFile(), t + ".lrc"); if (lrc.exists()) chep(lrc, new File(phu("loi"), ma(x.getPath()) + ".lrc"));
         }
         for (var e : thu.entrySet()) { File bia = null; for (File d : new File[]{e.getKey(), e.getKey().getParentFile()}) { File[] a = d == null ? null : d.listFiles((z, n) -> n.matches("(?i).*\\.(jpe?g|png|webp)")); if (a == null || a.length == 0) continue; for (File x : a) if (x.getName().matches("(?i)(cover|folder|front|album|bia).*")) { bia = x; break; } if (bia == null) bia = a[0]; break; } if (bia != null) chep(bia, new File(phu("bia-album"), ma(e.getValue().getPath()))); }
-        if (!quet.isEmpty()) { var c = new java.util.concurrent.CountDownLatch(quet.size()); MediaScannerConnection.scanFile(Cau.ctx, quet.toArray(new String[0]), null, (p, u) -> c.countDown()); try { c.await(60, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) { } } return quet.size();
+        if (!quet.isEmpty()) { var c = new java.util.concurrent.CountDownLatch(quet.size()); MediaScannerConnection.scanFile(Cau.ctx, quet.toArray(new String[0]), null, (p, u) -> c.countDown()); try { c.await(15, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) { } } return quet.size();
     }
     static void duyet(File f, List<File> o) { if (f.isFile()) o.add(f); File[] a = f.listFiles(); if (a != null) for (File x : a) duyet(x, o); }
     static void xoaHet(File f) { File[] a = f.listFiles(); if (a != null) for (File x : a) xoaHet(x); f.delete(); }

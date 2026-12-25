@@ -39,7 +39,8 @@ class NativeAudio extends EventTarget {
   constructor() { super(); this.currentTime_ = 0; this.duration = 0; this.paused = true; this.error = null; this._v = 1; this._src = ''; }
   f(n) { this.dispatchEvent(new Event(n)); } get src() { return this._src; } set src(u) { this._src = u; } get volume() { return this._v; } set volume(v) { this._v = v; nat('am', { v }); }
   get currentTime() { return this.currentTime_; } set currentTime(s) { this.currentTime_ = s; nat('tua', { s }); }
-  start(u, t) { this._src = u; this.error = null; this.currentTime_ = 0; this.duration = 0; return nat('phat', { url: u, title: t.title, artist: t.artist, album: t.album }); } preload(u, t) { return nat('sapPhat', u ? { url: u, title: t.title, artist: t.artist, album: t.album } : {}); }
+  id(u) { return u.replace(/^https:\/\/media\.trongveo\.invalid\/t\//, ''); }
+  start(u, t) { u = this.id(u); this._src = u; this.error = null; this.currentTime_ = 0; this.duration = 0; return nat('phat', { url: u, title: t.title, artist: t.artist, album: t.album }); } preload(u, t) { return nat('sapPhat', u ? { url: this.id(u), title: t.title, artist: t.artist, album: t.album } : {}); }
   play() { return nat('tiep').then(s => this.st(s)); } pause() { return nat('dung').then(s => this.st(s)); }
   st(s) { const p = this.paused, d = this.duration; this.currentTime_ = s.cur; this.duration = s.dur || (this.live ? Infinity : 0); this.paused = !s.on; if (p !== this.paused) this.f(this.paused ? 'pause' : 'play'); if (s.play && !this._pl) this.f('playing'); this._pl = s.play; if (d !== this.duration) this.f('durationchange'); this.f('timeupdate'); }
 }

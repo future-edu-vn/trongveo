@@ -24,7 +24,7 @@ final class Cau {
     static final String UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36";
     static void khoiDong(Context c) { ctx = c.getApplicationContext(); Tai.khoiDong(); }
     static void chay(String js) { UI.post(() -> { MainActivity a = MainActivity.toi; if (a != null && a.web != null) a.web.evaluateJavascript(js, null); }); }
-    static void phat(String ten, Object d) { chay("window.__tv&&__tv.ev(" + JSONObject.quote(ten) + "," + d + ")"); }
+    static void phat(String ten, Object d) { chay("window.__tv&&__tv.ev(" + JSONObject.quote(ten) + "," + (d instanceof String s ? JSONObject.quote(s) : d) + ")"); }
 
     private static final Map<Integer, CompletableFuture<String>> HOI = new ConcurrentHashMap<>(); private static final java.util.concurrent.atomic.AtomicInteger SO = new java.util.concurrent.atomic.AtomicInteger();
     /** Hỏi JS rồi chờ; không được gọi từ luồng giao diện. */

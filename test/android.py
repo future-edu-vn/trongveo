@@ -45,9 +45,9 @@ def js(ma):
             return r["result"].get("value")
 def buoc(ten, ma, truoc=None):
     try: r = js(ma) if isinstance(ma, str) else ma(); print("✔", ten, "·", r if r is not None else "", flush=True)
-    except Exception as e: hong.append(ten); print("✖", ten, "·", str(e)[:400], flush=True); anh("loi-" + str(len(hong)))
+    except Exception as e: hong.append(ten); print("✖", ten, "·", str(e)[:400], flush=True); anh("loi-" + str(len(hong))); print("   màn hình:", js("return JSON.stringify([...document.querySelectorAll('.it,#toast,dialog')].map(e=>e.textContent.slice(0,200)))+' LỖI '+JSON.stringify(window.LOIJS||[])")[:900])
 try:
-    ws = noi(); js("window.$1=s=>document.querySelector(s);window.D=t=>new Promise(r=>setTimeout(r,t));window.C=async(f,n,t=30000)=>{const e=Date.now()+t;while(Date.now()<e){const v=await f();if(v)return v;await D(200)}throw Error('Hết giờ: '+n+' | '+($1('#toast')||{}).textContent)};window.K=s=>{const e=typeof s==='string'?$1(s):s;if(!e)throw Error('Không thấy '+s);e.click()};window.PH=(t=25000)=>C(()=>/0:0[2-9]|0:[1-5]\\d/.test($1('#t0').textContent),'không chạy',t);window.TX=(q,s)=>[...document.querySelectorAll(q)].find(e=>e.textContent.includes(s))")
+    ws = noi(); js("window.LOIJS=[];addEventListener('unhandledrejection',e=>LOIJS.push(String(e.reason&&e.reason.stack).slice(0,300)));addEventListener('error',e=>LOIJS.push(e.message));window.$1=s=>document.querySelector(s);window.D=t=>new Promise(r=>setTimeout(r,t));window.C=async(f,n,t=30000)=>{const e=Date.now()+t;while(Date.now()<e){const v=await f();if(v)return v;await D(200)}throw Error('Hết giờ: '+n+' | '+($1('#toast')||{}).textContent)};window.K=s=>{const e=typeof s==='string'?$1(s):s;if(!e)throw Error('Không thấy '+s);e.click()};window.PH=(t=25000)=>C(()=>/0:0[2-9]|0:[1-5]\\d/.test($1('#t0').textContent),'không chạy',t);window.TX=(q,s)=>[...document.querySelectorAll(q)].find(e=>e.textContent.includes(s))")
     buoc("mở, quét thư viện", "await C(()=>document.body.dataset.ready,'khởi động');await C(()=>document.querySelectorAll('.alb').length>=4,'album');return $1('#cnt').textContent"); anh("1-thu-vien")
     buoc("phát FLAC 24/96", "K(TX('.alb','Phố biển chiều đông'));await D(300);K('#pa');await PH();if(!/FLAC 24\\/96/.test($1('#npf').textContent))throw Error($1('#npf').textContent);return $1('#npf').textContent")
     buoc("tự sang bài kế, liền mạch", "await C(()=>/Bài số 2/.test($1('#npt').textContent),'sang bài',20000);await PH();return $1('#npt').textContent")
@@ -73,5 +73,10 @@ try:
 except Exception as e: hong.append("dừng giữa chừng"); print("✖ dừng giữa chừng", repr(e)[:400]); anh("loi-cuoi")
 log = adb("logcat", "-d"); (A / "logcat.txt").write_text(log, encoding="utf8")
 if re.search(rf"FATAL EXCEPTION.*\n.*Process: {P}", log) or f"ANR in {P}" in log: hong.append("ứng dụng văng")
+print("LỖI JS:", js("return JSON.stringify(LOIJS)"))
+try:
+    from PIL import Image; import io
+    k = [Image.open(f).convert("RGB") for f in sorted(A.glob("a-*.png"))]; k = [i.resize((300, i.height * 300 // i.width)) for i in k]; c = Image.new("RGB", (310 * len(k), max(i.height for i in k))); [c.paste(i, (310 * n, 0)) for n, i in enumerate(k)]; b = io.BytesIO(); c.save(b, "JPEG", quality=60); b = base64.b64encode(b.getvalue()).decode(); [print("ANHNHO", b[n:n + 4000]) for n in range(0, len(b), 4000)]
+except Exception as e: print(e)
 if hong: print("\n".join("LOG " + x[:240] for x in log.splitlines() if re.search(r"AndroidRuntime|TrongVeo|ExoPlayer|chromium.*(ERROR|CONSOLE)|avc: +denied.*7z", x))[-9000:])
 print("KẾT QUẢ:", "HỎNG " + ", ".join(hong) if hong else "ĐẠT HẾT"); sys.stdout.flush(); os._exit(1 if hong else 0)
