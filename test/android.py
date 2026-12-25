@@ -45,7 +45,8 @@ def js(ma):
             return r["result"].get("value")
 def buoc(ten, ma, truoc=None):
     try: r = js(ma) if isinstance(ma, str) else ma(); print("✔", ten, "·", r if r is not None else "", flush=True)
-    except Exception as e: hong.append(ten); print("✖", ten, "·", str(e)[:400], flush=True)
+    except Exception as e:
+        hong.append(ten); print("✖", ten, "·", str(e)[:400], flush=True)
         if isinstance(e, (OSError, websocket.WebSocketException)): raise
         anh("loi-" + str(len(hong))); print("   màn hình:", js("return JSON.stringify([...document.querySelectorAll('.it,#toast,dialog')].map(e=>e.textContent.slice(0,200)))+' LỖI '+JSON.stringify(window.LOIJS||[])")[:900])
 try:
