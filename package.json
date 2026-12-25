@@ -1,6 +1,6 @@
 {
   "name": "trong-veo",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Tải, gom và nghe nhạc lossless từ nhiều nguồn",
   "main": "desktop/main.js",
   "scripts": {

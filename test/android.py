@@ -74,7 +74,7 @@ def buoc(ten, ma, truoc=None):
     except Exception as e:
         hong.append(ten); print("✖", ten, "·", str(e)[:400], flush=True)
         if isinstance(e, (OSError, websocket.WebSocketException)): raise
-        anh("loi-" + str(len(hong))); print("   màn hình:", js("return JSON.stringify([...document.querySelectorAll('.it,#toast,dialog')].map(e=>e.textContent.slice(0,200)))+' LỖI '+JSON.stringify(window.LOIJS||[])")[:900])
+        anh("loi-" + str(len(hong))); print("   màn hình:", js("return JSON.stringify([...document.querySelectorAll('.it,#toast,dialog')].map(e=>e.textContent.slice(0,200)))+' LỖI '+JSON.stringify(window.LOIJS||[])")[:200])
 CB = "window.LOIJS=[];addEventListener('unhandledrejection',e=>LOIJS.push(String(e.reason&&e.reason.stack).slice(0,300)));addEventListener('error',e=>LOIJS.push(e.message));window.$1=s=>document.querySelector(s);window.D=t=>new Promise(r=>setTimeout(r,t));window.C=async(f,n,t=30000)=>{const e=Date.now()+t;while(Date.now()<e){const v=await f();if(v)return v;await D(200)}throw Error('Hết giờ: '+n+' | '+($1('#toast')||{}).textContent)};window.K=s=>{const e=typeof s==='string'?$1(s):s;if(!e)throw Error('Không thấy '+s);e.click()};window.PH=(t=25000)=>C(()=>/0:0[2-9]|0:[1-5]\\d/.test($1('#t0').textContent),'không chạy',t);window.TX=(q,s)=>[...document.querySelectorAll(q)].find(e=>e.textContent.includes(s))"
 try:
     ws = noi(); js(CB)

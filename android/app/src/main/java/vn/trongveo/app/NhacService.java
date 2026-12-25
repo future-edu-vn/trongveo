@@ -33,7 +33,9 @@ public class NhacService extends MediaSessionService {
         // KHÔNG bật setEnableAudioFloatOutput: Media3 sẽ yêu cầu bộ giải mã xuất số thực, nhiều máy trả sai dữ liệu (rè, rồi mất tiếng)
         may = new ExoPlayer.Builder(Cau.ctx, new DefaultRenderersFactory(Cau.ctx) {
             @Override protected androidx.media3.exoplayer.audio.AudioSink buildAudioSink(@NonNull Context c, boolean so, boolean toc) { return new androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(c).setEnableFloatOutput(false).setEnableAudioTrackPlaybackParams(toc).setAudioProcessors(new androidx.media3.common.audio.AudioProcessor[]{new androidx.media3.exoplayer.audio.TeeAudioProcessor(DO)}).build(); }
-        }.setEnableDecoderFallback(true)).setMediaSourceFactory(new DefaultMediaSourceFactory(() -> new Nguon(goc), new DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)))
+        // Bộ giải mã FLAC của Samsung (c2.sec) trả sai kiểu dữ liệu trong một số trường hợp: luôn thử bộ của Android gốc trước, bộ của hãng chỉ để dự phòng
+        }.setMediaCodecSelector((mime, kin, ham) -> { List<androidx.media3.exoplayer.mediacodec.MediaCodecInfo> l = new ArrayList<>(androidx.media3.exoplayer.mediacodec.MediaCodecSelector.DEFAULT.getDecoderInfos(mime, kin, ham)); if (mime.startsWith("audio/")) l.sort(Comparator.comparingInt(x -> x.name.startsWith("c2.android.") || x.name.startsWith("OMX.google.") ? 0 : x.name.toLowerCase(Locale.ROOT).matches("(c2|omx)\\.sec\\..*") ? 2 : 1)); return l; })
+        .setEnableDecoderFallback(true)).setMediaSourceFactory(new DefaultMediaSourceFactory(() -> new Nguon(goc), new DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)))
             .setAudioAttributes(new androidx.media3.common.AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true).setHandleAudioBecomingNoisy(true).setWakeMode(C.WAKE_MODE_NETWORK).build();
         may.addAnalyticsListener(new androidx.media3.exoplayer.analytics.AnalyticsListener() {
             @Override public void onAudioDecoderInitialized(@NonNull EventTime t, @NonNull String ten, long a, long b) { ghi("bộ giải mã " + ten); }
@@ -44,7 +46,8 @@ public class NhacService extends MediaSessionService {
             @Override public void onAudioCodecError(@NonNull EventTime t, @NonNull Exception e) { ghi("lỗi giải mã " + e); }
         });
         may.addListener(new Player.Listener() {
-            @Override public void onIsPlayingChanged(boolean p) { bao(); nhip(); }
+            @Override public void onPlaybackSuppressionReasonChanged(int r) { ghi("hệ thống chặn phát: " + r); }
+            @Override public void onIsPlayingChanged(boolean p) { ghi((p ? "đang phát" : "ngừng") + " ở " + may.getCurrentPosition() / 1000 + " giây, trạng thái " + may.getPlaybackState()); bao(); nhip(); }
             @Override public void onPlayWhenReadyChanged(boolean p, int r) { bao(); }
             @Override public void onPlaybackStateChanged(int s) { bao(); if (s == Player.STATE_ENDED) Cau.phat("a-het", new JSONObject()); }
             @Override public void onMediaItemTransition(@Nullable MediaItem m, int r) { if (r == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && m != null) { if (may.getCurrentMediaItemIndex() > 0) may.removeMediaItems(0, may.getCurrentMediaItemIndex()); Cau.phat("a-sang", new JSONObject()); } }
@@ -57,9 +60,11 @@ public class NhacService extends MediaSessionService {
     /** Giữ khoảng 1 giây âm thanh vừa giải mã để tự kiểm tra: im lặng, hoặc rè (nhiều bước nhảy lớn giữa hai mẫu liền nhau). */
     private static final byte[] VONG = new byte[1 << 18]; private static int vtV, soV, tanV, kenhV; private static long tongV;
     private static final androidx.media3.exoplayer.audio.TeeAudioProcessor.AudioBufferSink DO = new androidx.media3.exoplayer.audio.TeeAudioProcessor.AudioBufferSink() {
-        @Override public void flush(int hz, int kenh, int kieu) { synchronized (VONG) { tanV = hz; kenhV = kenh; vtV = soV = 0; } }
+        @Override public void flush(int hz, int kenh, int kieu) { tomTat(); synchronized (VONG) { tanV = hz; kenhV = kenh; vtV = soV = 0; } }
         @Override public void handleBuffer(@NonNull java.nio.ByteBuffer b) { synchronized (VONG) { tongV += b.remaining(); while (b.hasRemaining()) { int n = Math.min(b.remaining(), VONG.length - vtV); b.get(VONG, vtV, n); vtV = (vtV + n) % VONG.length; soV = Math.min(VONG.length, soV + n); } } }
     };
+    private static long lucGhi; private static void tomTat() { if (soV < 40000) return; try { JSONObject o = doTieng(); ghi("mức tiếng " + o.get("muc") + ", bước nhảy " + o.get("nhay") + "/" + o.get("mau") + ", đã nhận " + tongV / 1024 + " KB"); } catch (JSONException ignored) { } }
+    private static String BAN() { try { return Cau.ctx.getPackageManager().getPackageInfo(Cau.ctx.getPackageName(), 0).versionName; } catch (Exception e) { return "?"; } }
     static JSONObject doTieng() throws JSONException {
         byte[] d; int hz, k; synchronized (VONG) { hz = tanV; k = Math.max(1, kenhV); int n = soV - soV % (2 * k); d = new byte[n]; for (int i = 0; i < n; i++) d[i] = VONG[Math.floorMod(vtV - n + i, VONG.length)]; }
         int m = d.length / 2 / k, tr = 0, nhay = 0; double t = 0; byte[] mot = new byte[m * 2]; for (int i = 0; i < m; i++) { int o = i * 2 * k; short s = (short) (d[o] & 255 | d[o + 1] << 8); mot[i * 2] = d[o]; mot[i * 2 + 1] = d[o + 1]; t += (double) s * s; if (i > 0 && Math.abs(s - tr) > 20000) nhay++; tr = s; }
@@ -68,8 +73,8 @@ public class NhacService extends MediaSessionService {
     private static final ArrayDeque<String> NK = new ArrayDeque<>();
     private static void ghi(String s) { synchronized (NK) { NK.add(new java.text.SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(new Date()) + " " + s); if (NK.size() > 80) NK.poll(); } }
     /** Thông tin kỹ thuật để gửi khi báo lỗi phát nhạc. Không có tên bài, đường dẫn hay tài khoản. */
-    static String chanDoan() { String t = ""; try { JSONObject o = doTieng(); t = "\ntiếng sau giải mã: " + o.get("hz") + " Hz, mức " + o.get("muc") + ", bước nhảy " + o.get("nhay") + "/" + o.get("mau") + ", đã nhận " + o.get("tong") + " byte"; } catch (JSONException ignored) { } synchronized (NK) { return Build.MANUFACTURER + " " + Build.MODEL + ", Android " + Build.VERSION.RELEASE + ", âm lượng " + am + ", equalizer " + (eqDat != null && eqDat.optBoolean("on") ? "bật" : "tắt") + t + "\n" + String.join("\n", NK); } }
-    private static final Runnable NHIP = () -> { bao(); nhip(); }; private static void nhip() { Cau.UI.removeCallbacks(NHIP); if (may != null && may.isPlaying()) Cau.UI.postDelayed(NHIP, 400); }
+    static String chanDoan() { String t = ""; try { JSONObject o = doTieng(); t = "\ntiếng sau giải mã: " + o.get("hz") + " Hz, mức " + o.get("muc") + ", bước nhảy " + o.get("nhay") + "/" + o.get("mau") + ", đã nhận " + o.get("tong") + " byte"; } catch (JSONException ignored) { } synchronized (NK) { return Build.MANUFACTURER + " " + Build.MODEL + ", Android " + Build.VERSION.RELEASE + ", bản " + BAN() + ", âm lượng máy " + ((android.media.AudioManager) Cau.ctx.getSystemService(Context.AUDIO_SERVICE)).getStreamVolume(android.media.AudioManager.STREAM_MUSIC) + ", âm lượng app " + am + ", equalizer " + (eqDat != null && eqDat.optBoolean("on") ? "bật" : "tắt") + t + "\n" + String.join("\n", NK); } }
+    private static final Runnable NHIP = () -> { bao(); nhip(); if (SystemClock.elapsedRealtime() - lucGhi > 10000) { lucGhi = SystemClock.elapsedRealtime(); tomTat(); } }; private static void nhip() { Cau.UI.removeCallbacks(NHIP); if (may != null && may.isPlaying()) Cau.UI.postDelayed(NHIP, 400); }
     private static JSONObject tt() { try { long d = may().getDuration(); return new JSONObject().put("cur", may.getCurrentPosition() / 1000.0).put("dur", d == C.TIME_UNSET || may.isCurrentMediaItemLive() ? 0 : d / 1000.0).put("on", may.getPlayWhenReady() && may.getPlaybackState() != Player.STATE_IDLE && may.getPlaybackState() != Player.STATE_ENDED).put("play", may.isPlaying()); } catch (JSONException e) { throw new RuntimeException(e); } }
     private static void bao() { Cau.phat("a-tt", tt()); }
 
