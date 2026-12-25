@@ -25,7 +25,7 @@ jobs:
         with: { distribution: temurin, java-version: "21" }
       - uses: actions/cache/restore@v4
         with: { path: khoa-thu.keystore, key: khoa-thu-1, fail-on-cache-miss: true }
-      - run: mkdir -p ~/.android && cp khoa-thu.keystore ~/.android/debug.keystore && keytool -list -v -keystore ~/.android/debug.keystore -storepass android | grep SHA256:
+      - run: mkdir -p ~/.android && cp khoa-thu.keystore ~/.android/debug.keystore && keytool -list -v -keystore ~/.android/debug.keystore -storepass android | grep SHA256
       - run: npm ci --no-audit --no-fund && node tools/dung-android.mjs && node test/android-ui.test.js
       - run: bash tools/dung-7z.sh
       - name: Build APK
