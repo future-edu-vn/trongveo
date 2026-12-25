@@ -18,5 +18,5 @@ macro = '''!macro CLOSE ID
 s = re.sub(r'!macro CLOSE[\s\S]*?!macroend', lambda _: macro, s)
 s = s.replace('Section\n  !insertmacro CLOSE\n  IfFileExists "$INSTDIR\\TrongVeo.exe" 0 +4\n', 'Section\n  !insertmacro CLOSE a\n  IfFileExists "$INSTDIR\\TrongVeo.exe" 0 moi\n').replace('  Delete "$INSTDIR\\*.dll"\n', '  Delete "$INSTDIR\\*.dll"\n  moi:\n').replace('Section Uninstall\n  !insertmacro CLOSE', 'Section Uninstall\n  !insertmacro CLOSE b')
 un = [f'  RMDir /r "$INSTDIR\\{n}"' if os.path.isdir(f'{U}/{n}') else f'  Delete "$INSTDIR\\{n}"' for n in sorted(os.listdir(U))]
-s = s.replace('UNFILES', '\n'.join(un)); p = G + '/build/cai-dat.nsi'; open(p, 'w', encoding='utf-8-sig').write(s)
+s = s.replace('UNFILES', '\n'.join(un)); s = s.replace('../dist/win-unpacked/*', os.path.join(os.path.normpath(U), '*')); p = os.path.join(os.path.normpath(G), 'build', 'cai-dat.nsi'); open(p, 'w', encoding='utf-8-sig').write(s)
 nsis = os.path.dirname(os.path.dirname(sys.argv[1])); os.name == 'nt' or os.environ.update(NSISDIR=nsis); sys.exit(subprocess.run([sys.argv[1], '-V2', f'-DVER={ver}', p], cwd=G + '/build', env=os.environ).returncode)
