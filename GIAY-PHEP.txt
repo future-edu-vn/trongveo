@@ -3,5 +3,6 @@ Trong Veo dùng các phần mềm mã nguồn mở sau:
 - 7-Zip (LGPL, BSD; phần giải nén RAR theo giấy phép unRAR): https://www.7-zip.org
 - Electron, Chromium: LICENSE.electron.txt, LICENSES.chromium.html
 - node-taglib-sharp (LGPL 2.1), GramJS "telegram" (MIT), qrcode (MIT)
+- Bản Android: FFmpeg 7.1.1 tự biên dịch theo LGPL 2.1 (tools/dung-ffmpeg.sh), Media3 và OkHttp (Apache 2.0)
 - Phông chữ Be Vietnam Pro, Bricolage Grotesque (OFL 1.1)
 - Danh bạ radio: radio-browser.info. Lời bài hát: lrclib.net

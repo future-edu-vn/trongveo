@@ -27,7 +27,7 @@ final class Kho {
         String nha = nha().getPath() + "/"; int dem = 0;
         try (Cursor q = c.getContentResolver().query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cot, MediaStore.Audio.Media.IS_MUSIC + "!=0 OR " + MediaStore.Audio.Media.DATA + " LIKE ?", new String[]{nha + "%"}, null)) {
             while (q != null && q.moveToNext()) {
-                String p = q.getString(0); if (p == null || !new File(p).exists()) continue; String k = ma(p), dau = q.getLong(9) + "/" + q.getLong(5); JSONObject t = cu.optJSONObject(k);
+                String p = q.getString(0); if (p == null || !new File(p).exists()) continue; String k = ma(p), dau = "3/" + q.getLong(9) + "/" + q.getLong(5); JSONObject t = cu.optJSONObject(k);
                 if (t == null || !dau.equals(t.optString("dau"))) { t = thongSo(p); t.put("dau", dau); if (++dem % 40 == 0) Cau.phat("scan", new JSONObject().put("n", out.length()).put("t", q.getCount())); } moi.put(k, t);
                 String ext = p.substring(p.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT), art = sach(q.getString(2)), al = q.getString(3), dir = new File(p).getParentFile().getName(); int tr = q.getInt(6); double d = q.getLong(4) / 1000.0; long sz = q.getLong(5);
                 String f = t.optString("fmt", ext.toUpperCase(Locale.ROOT)); boolean ll = Set.of("FLAC", "WAV", "ALAC", "WavPack", "APE", "AIFF", "DSD").contains(f);
@@ -44,6 +44,7 @@ final class Kho {
             if (b[0] == 'f' && b[1] == 'L') return o.put("fmt", "FLAC").put("sr", (b[18] & 255) << 12 | (b[19] & 255) << 4 | (b[20] & 240) >> 4).put("bits", ((b[20] & 1) << 4 | (b[21] & 240) >> 4) + 1);
             if (b[0] == 'R' && b[8] == 'W') return o.put("fmt", "WAV").put("sr", (b[24] & 255) | (b[25] & 255) << 8 | (b[26] & 255) << 16).put("bits", b[34] & 255);
         } catch (IOException ignored) { }
+        if (e.matches("m4a|m4b|mp4|alac")) { String[] m = GiaiMa.mp4(p); if (m != null) return o.put("fmt", switch (m[0]) { case "alac" -> "ALAC"; case "mp4a" -> "AAC"; case "ec-3", "ac-3", "ac-4" -> "Dolby"; case "fLaC" -> "FLAC"; case "Opus" -> "Opus"; case "enca", "drms" -> "Khóa"; default -> m[0].toUpperCase(Locale.ROOT); }).put("sr", Integer.parseInt(m[1])).put("bits", Integer.parseInt(m[2])); }
         o.put("fmt", switch (e) { case "mp3" -> "MP3"; case "opus" -> "Opus"; case "ogg", "oga" -> "OGG"; case "aac", "m4a" -> "AAC"; case "aif", "aiff" -> "AIFF"; case "ape" -> "APE"; case "wv" -> "WavPack"; case "wma" -> "WMA"; default -> e.toUpperCase(Locale.ROOT); });
         MediaExtractor x = new MediaExtractor(); try { x.setDataSource(p); for (int i = 0; i < x.getTrackCount(); i++) { MediaFormat m = x.getTrackFormat(i); String t = m.getString(MediaFormat.KEY_MIME); if (t == null || !t.startsWith("audio/")) continue; o.put("sr", m.getInteger(MediaFormat.KEY_SAMPLE_RATE)); if (t.equals("audio/alac")) o.put("fmt", "ALAC").put("bits", m.containsKey("bits-per-sample") ? m.getInteger("bits-per-sample") : 16); break; } } catch (Exception ignored) { } finally { x.release(); } return o;
     }
@@ -73,9 +74,11 @@ final class Kho {
     /** Chuyển nhạc từ thư mục tạm vào Music/Trong Veo, giữ cấu trúc thư mục con; ảnh bìa và lời cất riêng vì Android không cho để trong Music. */
     static int nhapKho(File goc, String album) throws IOException {
         List<File> l = new ArrayList<>(); duyet(goc, l); List<String> quet = new ArrayList<>(); Map<File, File> thu = new HashMap<>(); File nha = new File(nha(), album);
-        for (File f : l) if (f.getName().matches("(?i).*\\.(flac|wav|m4a|m4b|aac|mp3|opus|ogg|oga|wma|aiff?|ape|wv)")) {
+        for (File f : l) if (f.getName().matches("(?i).*\\.(flac|wav|m4a|m4b|aac|mp3|opus|ogg|oga|wma|aiff?|ape|wv|dsf|dff|tta|tak)")) {
             String rel = goc.isFile() ? "" : goc.toURI().relativize(f.getParentFile().toURI()).getPath(); File d = new File(nha, rel); d.mkdirs(); thu.put(f.getParentFile(), d); String n = f.getName(), t = n.substring(0, n.lastIndexOf('.')), e = n.substring(n.lastIndexOf('.')); File x = new File(d, n); for (int i = 2; x.exists(); i++) x = new File(d, t + " (" + i + ")" + e);
-            chep(f, x); quet.add(x.getPath()); File lrc = new File(f.getParentFile(), t + ".lrc"); if (lrc.exists()) chep(lrc, new File(phu("loi"), ma(x.getPath()) + ".lrc"));
+            if (n.matches(GiaiMa.NGOAI)) { x = new File(d, t + ".flac"); for (int i = 2; x.exists(); i++) x = new File(d, t + " (" + i + ").flac"); File tm = File.createTempFile("doi", ".flac", Cau.ctx.getCacheDir()); try { GiaiMa.doi(f.getPath(), tm); chep(tm, x); } finally { tm.delete(); } } // Android không cho để WavPack, APE… trong thư mục Music, nên lưu bản FLAC
+            else chep(f, x);
+            quet.add(x.getPath()); File lrc = new File(f.getParentFile(), t + ".lrc"); if (lrc.exists()) chep(lrc, new File(phu("loi"), ma(x.getPath()) + ".lrc"));
         }
         for (var e : thu.entrySet()) { File bia = null; for (File d : new File[]{e.getKey(), e.getKey().getParentFile()}) { File[] a = d == null ? null : d.listFiles((z, n) -> n.matches("(?i).*\\.(jpe?g|png|webp)")); if (a == null || a.length == 0) continue; for (File x : a) if (x.getName().matches("(?i)(cover|folder|front|album|bia).*")) { bia = x; break; } if (bia == null) bia = a[0]; break; } if (bia != null) chep(bia, new File(phu("bia-album"), ma(e.getValue().getPath()))); }
         if (!quet.isEmpty()) { var c = new java.util.concurrent.CountDownLatch(quet.size()); MediaScannerConnection.scanFile(Cau.ctx, quet.toArray(new String[0]), null, (p, u) -> c.countDown()); try { c.await(15, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) { } } return quet.size();

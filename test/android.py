@@ -7,6 +7,9 @@ def anh(n): (A / f"a-{n}.png").write_bytes(subprocess.run(["adb", "exec-out", "s
 al = next(x for x in N.iterdir() if "Bên cầu" in x.name)
 subprocess.run(["7zz" if subprocess.run(["which", "7zz"], capture_output=True).returncode == 0 else "7z", "a", "-pmatkhau", "-mhe=on", str(W / "Ben-cau.7z"), str(al)], check=True, stdout=subprocess.DEVNULL)
 to = W / "To.wav"; subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anoisesrc=d=120:r=96000:a=0.05", "-c:a", "pcm_s24le", str(to)], check=True)
+g = W / "goc"; g.mkdir(exist_ok=True)
+for ten, duoi, hz in (("Gốc WavPack", "wv", 1300), ("Gốc AIFF", "aiff", 1400)): subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"sine=f={hz}:d=12:r=44100", "-af", "volume=3", "-ac", "2", "-metadata", "title=" + ten, "-metadata", "album=Gốc", "-write_id3v2", "1", str(g / f"{ten}.{duoi}")] if duoi == "aiff" else ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"sine=f={hz}:d=12:r=44100", "-af", "volume=3", "-ac", "2", "-c:a", "wavpack", "-metadata", "title=" + ten, "-metadata", "album=Gốc", str(g / f"{ten}.{duoi}")], check=True)
+subprocess.run(["7z", "a", "-tzip", str(W / "Goc.zip")] + [str(x) for x in g.iterdir()], check=True, stdout=subprocess.DEVNULL)
 class May(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):
@@ -24,7 +27,7 @@ adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_vo
 time.sleep(120)
 for lan in range(6):  # chờ máy ảo lập xong chỉ mục nhạc
     adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary"); time.sleep(5); k = adb("shell", "content", "query", "--uri", "content://media/external/audio/media", "--projection", "_data").count("/Music/"); print("chỉ mục:", k, "bài")
-    if k >= 15: break
+    if k >= 23: break
     for d in N.iterdir():
         if d.is_dir() and "Bên cầu" not in d.name and "Mưa" not in d.name: print(subprocess.run(["adb", "push", str(d), "/sdcard/Music/"], capture_output=True, text=True).stderr[-200:])
 time.sleep(20)  # vài phút đầu dịch vụ Google trên máy ảo tự cập nhật và làm văng mọi WebView
@@ -85,6 +88,16 @@ try:
             js(f"await C(()=>/Âm {hz}/.test($1('#npt').textContent),'sang bài {hz}',22000);await D(2500)"); r.append(trong_app(hz)); r.append(loa(hz))
         js("K('#next')"); js("const l=[...document.querySelectorAll('.tr[data-id]')];K(l[1]);await C(()=>/Âm 660/.test($1('#npt').textContent),'chọn bài 2');await D(2500)"); r.append("chọn tay " + trong_app(660)); print('   loa:', subprocess.run('pactl list sink-inputs | head -20', shell=True, capture_output=True, text=True).stdout.replace('\n', ' ')[:500]); print('   guest:', ' | '.join(x.strip() for x in adb('shell', 'dumpsys', 'media.audio_flinger').splitlines() if re.search(r'Frames written|Total writes|underrun|Output device|Standby|Signal', x))[:900]); return "; ".join(r)
     buoc("tiếng sau giải mã: FLAC 16 bit 44,1 kHz, 3 bài liên tiếp", tieng)
+    def dinh_dang():
+        r = []
+        for t, hz in (("Thử AAC", 500), ("Thử ALAC16", 600), ("Thử ALAC24", 700), ("Thử MP3", 800), ("Thử Opus", 900), ("Thử Vorbis", 1000), ("Thử WAV24", 1100), ("Thử Dolby", 1200)):
+            try: js(f"K('.nav[data-v=lib]');await D(300);K(await C(()=>TX('.alb','Định dạng'),'album'));await D(300);$1('#t0').textContent='';K(TX('.tr[data-id]','{t}'));await PH(12000);await D(1500)"); r.append(f"{t} {js('return $1(`#npf`).textContent')} {trong_app(hz)}")
+            except (OSError, websocket.WebSocketException): raise
+            except Exception as e: r.append(f"{t} HỎNG {str(e)[:120]}")
+        if any("HỎNG" in x for x in r): raise RuntimeError(" ; ".join(r))
+        return " ; ".join(r)
+    buoc("tiếng thật của từng định dạng", dinh_dang)
+    buoc("WavPack, AIFF tải về được đổi sang FLAC", lambda: js("K('.nav[data-v=dl]');$1('#lk').value='http://10.0.2.2:8765/Goc.zip';K('#lf .btn');await C(()=>TX('.it','Đã giải nén 2 bài'),'giải nén',40000);K('.nav[data-v=lib]');await D(300);K(await C(()=>TX('.alb','Gốc'),'album'));await D(300);$1('#t0').textContent='';K(TX('.tr[data-id]','Gốc WavPack'));await PH(12000);await D(1500)") or trong_app(1300))
     print("   chẩn đoán:", js("return (await trongveo.call('diagnose')).replace(/\\n/g,' | ')")); js("K('.nav[data-v=lib]');await D(500)")
     buoc("phát FLAC 24/96", "K(TX('.alb','Phố biển chiều đông'));await D(300);K('#pa');await PH();if(!/FLAC 24\\/96/.test($1('#npf').textContent))throw Error($1('#npf').textContent);return $1('#npf').textContent")
     buoc("tự sang bài kế, liền mạch", "await C(()=>/Bài số 2/.test($1('#npt').textContent),'sang bài',20000);await PH();return $1('#npt').textContent")
@@ -110,10 +123,10 @@ try:
     # Máy ảo tự sập (không phải app) khi đổi từ nhạc trên máy sang radio, nên mở lại app trước bước này
     print("LỖI JS trước khi mở lại:", js("return JSON.stringify(LOIJS)")); adb("shell", "am", "force-stop", P); time.sleep(4); adb("shell", "am", "start", "-W", "-n", P + "/.MainActivity"); time.sleep(6); ws = noi(); js(CB); js("await C(()=>document.body.dataset.ready,'mở lại')")
     buoc("mở lại vẫn còn thư viện", "await C(()=>TX('.alb','Bên cầu'),'album đã tải')")
-    buoc("radio thật", "K('.nav[data-v=radio]');await C(()=>document.querySelector('#rl [data-i]'),'danh sách kênh',30000);let ok=0;for(let i=0;i<4;i++){$1('#t0').textContent='';K('#rl [data-i=\"'+i+'\"]');ok+=await PH(15000).then(()=>1,()=>0)}if(!ok)throw Error('không kênh nào phát được');return ok+'/4 kênh phát được'"); anh("4-radio")
     buoc("Internet Archive thật", "K('.nav[data-v=\"\"]');await D(200);K(TX('.menu button','Extension'));await C(()=>$1('[data-e]'),'ext');K('[data-e]');await C(()=>$1('#el .alb'),'danh sách',40000);K(TX('#es button','Netlabel'));await D(600);await C(()=>$1('#el .alb'),'danh sách 2',40000);K('#el .alb');await C(()=>$1('#ap')&&!$1('#ap').disabled,'album',30000);$1('#t0').textContent='';K('#ap');await PH(40000)"); anh("5-archive")
     buoc("lời LRCLIB thật", "const r=await trongveo.call('onlineLyrics',{title:'Amazing Grace',artist:''});if(!r)throw Error('không có');return r.text.length+' ký tự'")
     buoc("extension bị chặn ngoài khai báo", "return await trongveo.call('ext.fetch','internet-archive','https://example.com/').then(()=>{throw Error('lọt')},e=>e.message)")
+    buoc("radio thật", "K('.nav[data-v=radio]');await C(()=>document.querySelector('#rl [data-i]'),'danh sách kênh',30000);let ok=0;for(let i=0;i<4;i++){$1('#t0').textContent='';K('#rl [data-i=\"'+i+'\"]');ok+=await PH(15000).then(()=>1,()=>0)}if(!ok)throw Error('không kênh nào phát được');return ok+'/4 kênh phát được'"); anh("4-radio")
     js("K('.nav[data-v=\"\"]');await D(200);K(TX('.menu button','Cài đặt'))"); time.sleep(1); anh("6-cai-dat")
 except Exception as e:
     hong.append("dừng giữa chừng"); print("✖ dừng giữa chừng", repr(e)[:400], "| máy ảo:", adb("get-state").strip() or "ĐÃ SẬP", "| app pid:", adb("shell", "pidof", P).strip())
