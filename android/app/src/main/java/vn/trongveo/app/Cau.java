@@ -54,6 +54,7 @@ final class Cau {
             case "http": return http(p);
             case "mo": { Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(p.getString("url"))); i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); ctx.startActivity(i); return null; }
             case "chonTep": { Intent i = a.goi(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)); if (i == null || i.getData() == null) return null; try (InputStream in = ctx.getContentResolver().openInputStream(i.getData())) { return new String(Kho.docHet(in, 1 << 20), StandardCharsets.UTF_8); } }
+            case "doTieng": return NhacService.doTieng();
             case "chanDoan": { String s = NhacService.chanDoan(); UI.post(() -> ((ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Trong Veo", s))); return s; }
             case "xinQuyen": UI.post(() -> { if (a != null) a.xinQuyen(); }); return null;
             case "tai.ds": return Tai.ds(); case "tai.them": return Tai.them(p); case "tai.lenh": return Tai.lenh(p); case "tai.cai": Tai.cai(p); return null;

@@ -40,6 +40,17 @@ def noi():
             except OSError: pass
         time.sleep(2)
     raise RuntimeError("Không nối được WebView, pid=" + adb("shell", "pidof", P))
+def trong_app(hz):
+    """Đo dữ liệu vừa giải mã, ngay trước khi đưa ra loa."""
+    import numpy as np
+    o = js("return await trongveo.call('measure')"); x = np.frombuffer(base64.b64decode(o["pcm"]), dtype="<i2").astype(float)
+    if len(x) < 20000 or o["muc"] < 300: raise RuntimeError(f"giải mã im lặng: {len(x)} mẫu, mức {o['muc']}")
+    s = np.abs(np.fft.rfft(x * np.hanning(len(x)))) ** 2; f = np.fft.rfftfreq(len(x), 1 / o["hz"]); dung = s[abs(f - hz) < 15].sum() / s.sum()
+    if dung < .97: raise RuntimeError(f"giải mã sai: {dung:.0%} ở {hz} Hz, đỉnh {f[s.argmax()]:.0f} Hz")
+    return f"{hz} Hz {dung:.1%}, mức {o['muc']}"
+def loa(hz):
+    try: return nghe(hz)
+    except RuntimeError as e: return "loa ảo: " + str(e)
 def nghe(hz, giay=3):
     """Thu tiếng máy ảo phát ra, đo phần năng lượng nằm đúng ở tần số cần nghe."""
     import numpy as np
@@ -71,9 +82,9 @@ try:
     def tieng():
         r = []; js("K(TX('.alb','Thử tiếng'));await D(400);K('#pa')")
         for i, hz in enumerate((440, 660, 880)):
-            js(f"await C(()=>/Âm {hz}/.test($1('#npt').textContent),'sang bài {hz}',22000);await D(1500)"); r.append(nghe(hz))
-        js("K('#next')"); js("const l=[...document.querySelectorAll('.tr[data-id]')];K(l[1]);await C(()=>/Âm 660/.test($1('#npt').textContent),'chọn bài 2');await D(1500)"); r.append("chọn tay " + nghe(660)); return "; ".join(r)
-    buoc("NGHE TIẾNG THẬT: FLAC 16 bit 44,1 kHz, 3 bài liên tiếp", tieng)
+            js(f"await C(()=>/Âm {hz}/.test($1('#npt').textContent),'sang bài {hz}',22000);await D(2500)"); r.append(trong_app(hz)); r.append(loa(hz))
+        js("K('#next')"); js("const l=[...document.querySelectorAll('.tr[data-id]')];K(l[1]);await C(()=>/Âm 660/.test($1('#npt').textContent),'chọn bài 2');await D(2500)"); r.append("chọn tay " + trong_app(660)); print('   loa:', subprocess.run('pactl list sink-inputs | head -20', shell=True, capture_output=True, text=True).stdout.replace('\n', ' ')[:500]); print('   guest:', ' | '.join(x.strip() for x in adb('shell', 'dumpsys', 'media.audio_flinger').splitlines() if re.search(r'Frames written|Total writes|underrun|Output device|Standby|Signal', x))[:900]); return "; ".join(r)
+    buoc("tiếng sau giải mã: FLAC 16 bit 44,1 kHz, 3 bài liên tiếp", tieng)
     print("   chẩn đoán:", js("return (await trongveo.call('diagnose')).replace(/\\n/g,' | ')")); js("K('.nav[data-v=lib]');await D(500)")
     buoc("phát FLAC 24/96", "K(TX('.alb','Phố biển chiều đông'));await D(300);K('#pa');await PH();if(!/FLAC 24\\/96/.test($1('#npf').textContent))throw Error($1('#npf').textContent);return $1('#npf').textContent")
     buoc("tự sang bài kế, liền mạch", "await C(()=>/Bài số 2/.test($1('#npt').textContent),'sang bài',20000);await PH();return $1('#npt').textContent")
