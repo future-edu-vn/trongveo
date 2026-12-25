@@ -21,7 +21,13 @@ srv = http.server.ThreadingHTTPServer(("0.0.0.0", 8765), May); threading.Thread(
 for d in N.iterdir():
     if d.is_dir() and "Bên cầu" not in d.name and "Mưa" not in d.name: adb("push", str(d), "/sdcard/Music/")
 adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary"); print(adb("install", "-r", "-g", "TrongVeo-thu.apk", t=300)); adb("logcat", "-c")
-time.sleep(150)  # vài phút đầu dịch vụ Google trên máy ảo tự cập nhật và làm văng mọi WebView
+time.sleep(120)
+for lan in range(6):  # chờ máy ảo lập xong chỉ mục nhạc
+    adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary"); time.sleep(5); k = adb("shell", "content", "query", "--uri", "content://media/external/audio/media", "--projection", "_data").count("/Music/"); print("chỉ mục:", k, "bài")
+    if k >= 12: break
+    for d in N.iterdir():
+        if d.is_dir() and "Bên cầu" not in d.name and "Mưa" not in d.name: print(subprocess.run(["adb", "push", str(d), "/sdcard/Music/"], capture_output=True, text=True).stderr[-200:])
+time.sleep(20)  # vài phút đầu dịch vụ Google trên máy ảo tự cập nhật và làm văng mọi WebView
 print(adb("shell", "am", "start", "-W", "-n", P + "/.MainActivity")); time.sleep(8)
 def noi():
     for _ in range(40):
@@ -58,11 +64,15 @@ try:
     buoc("equalizer", "K('#npc');await D(200);K('[data-p=eq]');K('[data-n=Bolero]');await D(500);__tv.back();__tv.back();" + ("" if os.environ.get('EQ') != 'tat' else "P=(await import('./app.js')).P;P.setEq({...P.eqv,on:false});") + "return 1")
 
     def nen():
-        adb("shell", "input", "keyevent", "HOME"); time.sleep(6); d = adb("shell", "dumpsys", "media_session"); n = adb("shell", "dumpsys", "notification", "--noredact"); fg = adb("shell", "dumpsys", "activity", "services", P)
+        adb("shell", "input", "keyevent", "HOME"); time.sleep(6)
+        try: return trong_nen()
+        finally: adb("shell", "am", "start", "-n", P + "/.MainActivity"); time.sleep(2)
+    def trong_nen():
+        d = adb("shell", "dumpsys", "media_session"); n = adb("shell", "dumpsys", "notification", "--noredact"); fg = adb("shell", "dumpsys", "activity", "services", P)
         if not re.search(r"state=PLAYING|state=3", d[d.find(P):]): raise RuntimeError("không phát nền: " + d[d.find(P):][:300])
         if P not in n: raise RuntimeError("không có thông báo phát nhạc")
         if "isForeground=true" not in fg: raise RuntimeError("dịch vụ không chạy nền")
-        adb("shell", "cmd", "media_session", "dispatch", "next"); time.sleep(2); adb("shell", "am", "start", "-n", P + "/.MainActivity"); time.sleep(2); return "có thông báo và nút điều khiển"
+        adb("shell", "cmd", "media_session", "dispatch", "next"); time.sleep(2); return "có thông báo và nút điều khiển"
     buoc("phát nền, nút trên thông báo", nen)
     buoc("tệp FLAC, MP3, ALAC trên máy", "const r=[];for(const n of ['Đường về Trà Cổ','Lời ru đảo Vĩnh Thực','Sáu dây']){K('.nav[data-v=lib]');await D(400);K(TX('.alb',n));await D(300);$1('#t0').textContent='';K('#pa');r.push(n+': '+await PH(9000).then(()=>'được',()=>'KHÔNG'))}if(/KHÔNG/.test(r.slice(0,2).join()))throw Error(r.join('; '));return r.join('; ')")
     buoc("tải tệp 7z có mật khẩu, giải nén, vào thư viện", "K('.nav[data-v=dl]');$1('#lk').value='http://10.0.2.2:8765/Ben-cau.7z';K('#lf .btn');await C(()=>$1('[data-o=pw]'),'hỏi mật khẩu');K('[data-o=pw]');await D(200);$1('dialog input').value='matkhau';K('dialog .btn.p');await C(()=>TX('.it','Đã giải nén 3 bài'),'giải nén');K('.nav[data-v=lib]');return await C(()=>TX('.alb','Bên cầu'),'vào thư viện').then(()=>'3 bài')")
