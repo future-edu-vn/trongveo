@@ -26,7 +26,7 @@ static void chay(MTAudioProcessingTapRef t, CMItemCount n, MTAudioProcessingTapF
   if (l->lan != atomic_load(&LAN)) tinh(l); if (!l->on) return;
   for (int k = 0; k < 2 && k < (int)b->mNumberBuffers; k++) for (int i = 0; i < m; i++) { double s = x[k][i] * l->gain; for (int j = 0; j < 10; j++) { double *q = l->b[j], *z = l->z[j][k], y = q[0] * s + z[0]; z[0] = q[1] * s - q[3] * y + z[1]; z[1] = q[2] * s - q[4] * y; s = y; } x[k][i] = (float)s; }
 }
-MTAudioProcessingTapRef tv_tap(void) { MTAudioProcessingTapCallbacks c = {kMTAudioProcessingTapCallbacksVersion_0, NULL, init, bo, chuan, thoi, chay}; MTAudioProcessingTapRef t = NULL; MTAudioProcessingTapCreate(kCFAllocatorDefault, &c, kMTAudioProcessingTapCreationFlag_PreEffects, &t); return t; }
+MTAudioProcessingTapRef tv_tap(void) { /* cấu trúc này của Apple nén lề 4 byte: phải gán lúc chạy, hằng số chứa con trỏ lệch lề thì không liên kết được cho iPhone thật */ MTAudioProcessingTapCallbacks c; memset(&c, 0, sizeof c); c.version = kMTAudioProcessingTapCallbacksVersion_0; c.init = init; c.finalize = bo; c.prepare = chuan; c.unprepare = thoi; c.process = chay; MTAudioProcessingTapRef t = NULL; MTAudioProcessingTapCreate(kCFAllocatorDefault, &c, kMTAudioProcessingTapCreationFlag_PreEffects, &t); return t; }
 void tv_vu(double *lr) { long long w = atomic_load(&W); int n = atomic_load(&HZ) / 20; double a = 0, b = 0; if (n > w) n = (int)w; for (int i = 1; i <= n; i++) { float *v = V[(w - i) & (VONG - 1)]; a += v[0] * v[0]; b += v[1] * v[1]; } lr[0] = n ? sqrt(a / n) : 0; lr[1] = n ? sqrt(b / n) : 0; }
 void tv_pho(double *r) {
   enum { N = 2048 }; double x[N], y[N] = {0}; long long w = atomic_load(&W); int hz = atomic_load(&HZ); if (w < N || !hz) { for (int i = 0; i < 32; i++) r[i] = -120; return; }
