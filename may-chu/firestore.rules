@@ -5,7 +5,7 @@ service cloud.firestore {
     match /nguoi-dung/{uid}/du-lieu/{ten} {
       allow read, delete: if request.auth != null && request.auth.uid == uid;
       allow create, update: if request.auth != null && request.auth.uid == uid
-        && ten in ['chinh', 'thich', 'nghe']
+        && ten in ['chinh', 'thich', 'nghe', 'lien-mach']
         && request.resource.data.keys().hasOnly(['d', 't'])
         && request.resource.data.d is string && request.resource.data.d.size() < 1000000
         && request.resource.data.t is int;

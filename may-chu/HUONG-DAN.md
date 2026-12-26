@@ -8,7 +8,7 @@ Dùng gói Spark miễn phí của Firebase, không cần thẻ. Hạn mức m�
 4. Mục **Firestore Database** > Create database > vị trí **asia-southeast1 (Singapore)** > Production mode. Vị trí không đổi được về sau.
 5. Tab **Rules** của Firestore: xóa hết, dán nội dung tệp `may-chu/firestore.rules`, bấm Publish.
 6. **Project settings** (hình bánh răng) > General: chép **Project ID**. Kéo xuống Your apps, bấm biểu tượng Web `</>`, đặt tên `Trong Veo`, đăng ký, chép **apiKey**.
-7. Điền hai giá trị vào `desktop/core/may-chu.js` (hoặc gửi cho Claude điền), rồi build lại.
+7. Điền hai giá trị vào `khoa` và `duAn` trong `desktop/core/may-chu.js` (hoặc gửi cho Claude điền), rồi build lại. Ba ô `mayChu`, `khoaCong`, `moDen` là của máy chủ bản quyền, cách lấy ở `may-chu/HUONG-DAN.md` trong kho `studioflow`; để trống thì mọi tính năng mở.
 
 `apiKey` của Firebase được thiết kế để nằm công khai trong ứng dụng, chỉ dùng để nhận ra dự án. Việc bảo vệ dữ liệu nằm ở luật truy cập tại bước 5, nên **không được bỏ qua bước 5**. Không gửi cho ai tệp service account (tệp JSON có `private_key`).
 

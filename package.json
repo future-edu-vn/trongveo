@@ -5,7 +5,7 @@
   "main": "desktop/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/core.test.js test/taikhoan.test.js test/thongtin.test.js test/nghexa.test.js test/xe.test.js",
+    "test": "node --test test/core.test.js test/taikhoan.test.js test/banquyen.test.js test/thongtin.test.js test/nghexa.test.js test/xe.test.js",
     "dist": "electron-builder --win dir && python3 build/dong-goi.py makensis"
   },
   "author": "Đặng Ngọc Sơn",
@@ -15,7 +15,8 @@
     "@fontsource/be-vietnam-pro": "^5.3.1",
     "node-taglib-sharp": "^6.0.3",
     "qrcode": "^1.5.4",
-    "telegram": "^2.26.22"
+    "telegram": "^2.26.22",
+    "tweetnacl": "^1.0.3"
   },
   "devDependencies": {
     "assert": "^2.1.0",
@@ -80,5 +81,8 @@
       "language": "1066"
     },
     "npmRebuild": false
+  },
+  "overrides": {
+    "uuid": "^11.1.1"
   }
 }
