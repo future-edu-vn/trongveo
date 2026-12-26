@@ -13,7 +13,7 @@ targets:
       SWIFT_OBJC_BRIDGING_HEADER: C/TrongVeo-Cau.h
       HEADER_SEARCH_PATHS: "$(SRCROOT)/thu-vien/$(PLATFORM_NAME)/include"
       LIBRARY_SEARCH_PATHS: "$(SRCROOT)/thu-vien/$(PLATFORM_NAME)/lib"
-      OTHER_LDFLAGS: "-lavformat -lavcodec -lswresample -lavutil -ltv7z -lz -lc++"
+      OTHER_LDFLAGS: "-lavformat -lavcodec -lswresample -lavutil -force_load $(SRCROOT)/thu-vien/$(PLATFORM_NAME)/lib/libtv7z.a -lz -lc++"  # 7-Zip đăng ký các định dạng bằng biến toàn cục: phải nạp hết, nếu không trình liên kết bỏ mất
       CODE_SIGN_ENTITLEMENTS: TrongVeo.entitlements
       CLANG_ENABLE_OBJC_ARC: YES
     dependencies: [{ sdk: CarPlay.framework }, { sdk: MediaToolbox.framework }, { sdk: AVFoundation.framework }, { sdk: MediaPlayer.framework }]
