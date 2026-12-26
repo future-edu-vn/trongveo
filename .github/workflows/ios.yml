@@ -15,7 +15,8 @@ jobs:
         with: { name: chuan-bi-ios, path: mau.tgz, retention-days: 3 }
   ipa:
     needs: chuan-bi
-    runs-on: macos-latest
+    runs-on: ${{ matrix.may }}
+    strategy: { fail-fast: false, matrix: { may: [macos-14, macos-26] } }   # GitHub hay thiếu máy macOS: chạy hai loại, loại nào có máy trước thì lấy
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -24,7 +25,7 @@ jobs:
       - run: tar xzf mau.tgz && brew list xcodegen >/dev/null 2>&1 || brew install -q xcodegen; xcodebuild -version
       - uses: actions/cache@v4
         id: tv
-        with: { path: ios/thu-vien, key: "ios-thu-vien-${{ hashFiles('tools/dung-ios-thu-vien.sh') }}" }
+        with: { path: ios/thu-vien, key: "ios-thu-vien-${{ matrix.may }}-${{ hashFiles('tools/dung-ios-thu-vien.sh') }}" }
       - if: steps.tv.outputs.cache-hit != 'true'
         run: bash tools/dung-ios-thu-vien.sh
       - name: Dựng bản thử cho máy mô phỏng
@@ -36,10 +37,10 @@ jobs:
           cd ios && xcodebuild -quiet -project TrongVeo.xcodeproj -scheme TrongVeo -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build 2>&1 | grep -E "error|FAILED|ld:" | head -30
           rm -rf Payload && mkdir Payload && cp -R build/Build/Products/Release-iphoneos/TrongVeo.app Payload/ && zip -qry ../TrongVeo.ipa Payload && ls -la ../TrongVeo.ipa && lipo -info Payload/TrongVeo.app/TrongVeo && plutil -p Payload/TrongVeo.app/Info.plist | grep -E "Version|Minimum|Background" ; ! grep -a -q "thu.chon" Payload/TrongVeo.app/TrongVeo
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with: { name: TrongVeo-iOS, path: TrongVeo.ipa }
+        with: { name: "TrongVeo-iOS-${{ matrix.may }}", path: TrongVeo.ipa }
       - name: Bấm thử trên máy mô phỏng iPhone
         timeout-minutes: 25
         run: bash test/ios.sh ios/build/Build/Products/Debug-iphonesimulator/TrongVeo.app mau/nhac mau/may-chu
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
-        with: { name: anh-thu-ios, path: anh/ }
+        with: { name: "anh-thu-ios-${{ matrix.may }}", path: anh/ }
