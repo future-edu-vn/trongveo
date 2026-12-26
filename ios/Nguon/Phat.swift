@@ -5,7 +5,7 @@ import UIKit
 /// Phát nhạc nền. Cùng bộ lệnh với bản Android (NhacService.java). AVPlayer giữ bài đang phát và bài kế để chuyển liền mạch;
 /// khi app ở nền hoặc chỉ có CarPlay thì tự đi tiếp theo phien.json, vì phần giao diện web bị iOS cho ngủ.
 enum Phat {
-  static let may = AVQueuePlayer(); private static let G = Nghe(); private static var luot = 0, dang: Js?, sap: Js?, mucSap: AVPlayerItem?, mucDang: AVPlayerItem?, XE: Js?, hong = 0, ep = Set<String>(), henGio: Timer?, hetBai = false, doiNen = false, daHet = false, theo: [NSKeyValueObservation] = [], ttMuc: NSKeyValueObservation?, nhip: Timer?
+  static let may = AVQueuePlayer(); private static let G = Nghe(); private static var luot = 0, dang: Js?, sap: Js?, mucSap: AVPlayerItem?, mucDang: AVPlayerItem?, XE: Js?, hong = 0, ep = Set<String>(), henGio: Timer?, hetBai = false, doiNen = false, daHet = false, theo: [NSKeyValueObservation] = [], ttMuc: NSKeyValueObservation?, nhip: Timer?, dangNap: Double?
   private final class Nghe: NSObject, AVPlayerItemMetadataOutputPushDelegate { func metadataOutput(_ o: AVPlayerItemMetadataOutput, didOutputTimedMetadataGroups g: [AVTimedMetadataGroup], from t: AVPlayerItemTrack?) { if let s = g.last?.items.first(where: { $0.commonKey == .commonKeyTitle || $0.identifier == .icyMetadataStreamTitle })?.stringValue, !s.isEmpty { Cau.phat("icy", s); icy = s; man() } } }
   private static var icy: String?, nk: [String] = []
   static func ghi(_ s: String) { let f = DateFormatter(); f.dateFormat = "HH:mm:ss"; let d = f.string(from: Date()) + " " + s; DispatchQueue.main.async { nk.append(d); if nk.count > 80 { nk.removeFirst() } } }
@@ -28,7 +28,7 @@ enum Phat {
   static func ke(_ d: Int) { if Cau.ui { Cau.phat("a-lenh", d > 0 ? "next" : "prev") } else { doi(d, false) } }
   private static func phatTiep() { try? AVAudioSession.sharedInstance().setActive(true); if may.currentItem == nil || daHet { let p = dang; daHet = false; if let p = p { Cau.luong { try? nap(p, 0) } }; return }; may.play() }
   private static func giay(_ t: CMTime) -> Double { t.isNumeric ? t.seconds : 0 }
-  private static func tt() -> Js { let i = may.currentItem, d = i.map { giay($0.duration) } ?? 0; return ["cur": daHet ? d : giay(may.currentTime()), "dur": d, "on": may.timeControlStatus != .paused && i != nil && !daHet, "play": may.timeControlStatus == .playing] }
+  private static func tt() -> Js { if let t = dangNap { return ["cur": t, "dur": 0, "on": true, "play": false] }; let i = may.currentItem, d = i.map { giay($0.duration) } ?? 0; return ["cur": daHet ? d : giay(may.currentTime()), "dur": d, "on": may.timeControlStatus != .paused && i != nil && !daHet, "play": may.timeControlStatus == .playing] }
   private static func bao() { Cau.phat("a-tt", tt()) }
 
   /// Dựng một bài từ tham số của giao diện; chạy ngoài luồng giao diện vì có thể phải giải mã hoặc hỏi máy chủ.
@@ -41,9 +41,9 @@ enum Phat {
   }
   /// Dựng rồi phát; máy không đọc được tệp trên máy thì đổi bằng FFmpeg và thử lại.
   private static func nap(_ p: Js, _ tu: Double, phat: Bool = true) throws {
-    let u = p["url"] as? String ?? "", n = Cau.giaoDien { () -> Int in luot += 1; dang = p; sap = nil; daHet = false; icy = nil; return luot }; var i: AVPlayerItem
-    do { i = try dung(p, ep.contains(u)) } catch { if u.hasPrefix("tv:") || ep.contains(u) { throw error }; ghi("đổi bằng FFmpeg: \(error.localizedDescription)"); Cau.giaoDien { _ = ep.insert(u) }; i = try dung(p, true) }
-    Cau.giaoDien { guard luot == n else { return }; mucSap = nil; may.removeAllItems(); mucDang = i; canh(i); may.insert(i, after: nil); if tu > 0 { i.seek(to: CMTime(seconds: tu, preferredTimescale: 1000), toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: nil) }; if phat { try? AVAudioSession.sharedInstance().setActive(true); may.play() }; man(); if let f = XE { XE = nil; Cau.phat("a-xe", f) } }
+    let u = p["url"] as? String ?? "", n = Cau.giaoDien { () -> Int in luot += 1; dangNap = tu; may.pause(); dang = p; sap = nil; daHet = false; icy = nil; return luot }; var i: AVPlayerItem
+    do { i = try dung(p, ep.contains(u)) } catch { if u.hasPrefix("tv:") || ep.contains(u) { Cau.giaoDien { if luot == n { dangNap = nil } }; throw error }; ghi("đổi bằng FFmpeg: \(error.localizedDescription)"); Cau.giaoDien { _ = ep.insert(u) }; do { i = try dung(p, true) } catch { Cau.giaoDien { if luot == n { dangNap = nil } }; throw error } }
+    Cau.giaoDien { guard luot == n else { return }; dangNap = nil; mucSap = nil; may.removeAllItems(); mucDang = i; canh(i); may.insert(i, after: nil); if tu > 0 { i.seek(to: CMTime(seconds: tu, preferredTimescale: 1000), toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: nil) }; if phat { try? AVAudioSession.sharedInstance().setActive(true); may.play() }; man(); if let f = XE { XE = nil; Cau.phat("a-xe", f) } }
   }
   private static func canh(_ i: AVPlayerItem) { ttMuc = i.observe(\.status) { x, _ in if x.status == .failed { DispatchQueue.main.async { if x === mucDang { cuu(x.error?.localizedDescription ?? "không rõ") } } } else if x.status == .readyToPlay { DispatchQueue.main.async { bao(); man() } } } }
   private static func doiMuc() { guard let i = may.currentItem, i === mucSap, i !== mucDang else { return }; if !Cau.ui { nghe(); doiNen = true }; mucDang = i; mucSap = nil; dang = sap; sap = nil; icy = nil; canh(i); Cau.phat("a-sang", [:] as Js); man(); sapKe() }
@@ -58,7 +58,7 @@ enum Phat {
     switch l {
     case "phat": Cau.giaoDien { hetBai = false; XE = nil; doiNen = false }; try nap(p, (p["tu"] as? NSNumber)?.doubleValue ?? 0)
     case "sapPhat": let n = Cau.giaoDien { () -> Int in if let m = mucSap { may.remove(m) }; mucSap = nil; sap = nil; return luot }; if let u = p["url"] as? String { let i = try dung(p, ep.contains(u)); Cau.giaoDien { if luot == n && mucSap == nil && may.items().count == 1 { sap = p; mucSap = i; may.insert(i, after: nil) } } }
-    case "dung": Cau.giaoDien { may.pause() }
+    case "dung": Cau.giaoDien { if dangNap != nil { luot += 1; dangNap = nil }; may.pause() }
     case "tiep": Cau.giaoDien { if dang != nil { phatTiep() } }; Thread.sleep(forTimeInterval: 0.05)
     case "tua": let s = (p["s"] as? NSNumber)?.doubleValue ?? 0; Cau.giaoDien { tua(s) }
     case "am": let v = (p["v"] as? NSNumber)?.floatValue ?? 1; Cau.giaoDien { may.volume = v }
