@@ -1,0 +1,40 @@
+# Dựng dự án Xcode bằng XcodeGen: node tools/dung-ios.mjs && cd ios && xcodegen
+name: TrongVeo
+options: { bundleIdPrefix: vn.trongveo, deploymentTarget: { iOS: "16.4" }, createIntermediateGroups: true }
+settings: { SWIFT_VERSION: "5.0", MARKETING_VERSION: "${BAN}", CURRENT_PROJECT_VERSION: "${SO}", ARCHS: arm64, TARGETED_DEVICE_FAMILY: "1,2", ENABLE_USER_SCRIPT_SANDBOXING: NO, SWIFT_STRICT_CONCURRENCY: minimal }
+targets:
+  TrongVeo:
+    type: application
+    platform: iOS
+    sources: [{ path: Nguon }, { path: C }, { path: Anh.xcassets }, { path: ui, type: folder, buildPhase: resources }]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: vn.trongveo.app
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      SWIFT_OBJC_BRIDGING_HEADER: C/TrongVeo-Cau.h
+      HEADER_SEARCH_PATHS: "$(SRCROOT)/thu-vien/$(PLATFORM_NAME)/include"
+      LIBRARY_SEARCH_PATHS: "$(SRCROOT)/thu-vien/$(PLATFORM_NAME)/lib"
+      OTHER_LDFLAGS: "-lavformat -lavcodec -lswresample -lavutil -ltv7z -lz -lc++"
+      CODE_SIGN_ENTITLEMENTS: TrongVeo.entitlements
+      CLANG_ENABLE_OBJC_ARC: YES
+    dependencies: [{ sdk: CarPlay.framework }, { sdk: MediaToolbox.framework }, { sdk: AVFoundation.framework }, { sdk: MediaPlayer.framework }]
+    entitlements: { path: TrongVeo.entitlements, properties: { com.apple.developer.carplay-audio: true } }
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Trong Veo
+        CFBundleDevelopmentRegion: vi
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UIFileSharingEnabled: true
+        ITSAppUsesNonExemptEncryption: false
+        UIBackgroundModes: [audio]
+        UILaunchScreen: { UIColorName: Nen }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSAppTransportSecurity: { NSAllowsArbitraryLoads: true }
+        NSLocalNetworkUsageDescription: Để nghe và tải nhạc từ NAS trong mạng nhà bạn.
+        CFBundleDocumentTypes: [{ CFBundleTypeName: Nhạc và tệp nén, LSHandlerRank: Alternate, LSItemContentTypes: [public.audio, public.archive, org.xiph.flac, public.zip-archive, org.7-zip.7-zip-archive, com.rarlab.rar-archive] }]
+        CFBundleURLTypes: [{ CFBundleURLName: vn.trongveo.app, CFBundleURLSchemes: [trongveo-link] }]
+        UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: true, UISceneConfigurations: { UIWindowSceneSessionRoleApplication: [{ UISceneConfigurationName: Chinh, UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).CuaSo }], CPTemplateApplicationSceneSessionRoleApplication: [{ UISceneClassName: CPTemplateApplicationScene, UISceneConfigurationName: Xe, UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).XeManHinh }] } }

@@ -1,6 +1,6 @@
 // Bổ sung thông tin từ MusicBrainz, Cover Art Archive; mở bài ở ứng dụng nghe nhạc khác
 import { S, esc, time, cover, call, quiet, toast, dlg, go, albums, refresh } from './app.js'; import { icon } from './icons.js';
-const MOB = window.trongveo.platform === 'android', $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)], main = $('#main'), tai = '<p class="dim">Đang tìm trên MusicBrainz…</p>';
+const MOB = window.trongveo.platform !== 'desktop', $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)], main = $('#main'), tai = '<p class="dim">Đang tìm trên MusicBrainz…</p>';
 const gon = ts => ts.map(t => ({ id: t.id, title: t.title, dur: t.dur, trackNo: t.trackNo, disc: t.disc })), noi = MOB ? 'Thông tin mới chỉ lưu trong ứng dụng, tệp nhạc giữ nguyên.' : 'Thông tin mới được ghi thẳng vào tệp nhạc.';
 const MUC = [['title', 'Tên bài'], ['artist', 'Nghệ sĩ'], ['album', 'Album và nghệ sĩ album'], ['year', 'Năm'], ['genre', 'Thể loại'], ['no', 'Số thứ tự'], ['bia', 'Ảnh bìa']];
 /** Phần cần ghi của từng bài, bỏ những chỗ đã giống. */

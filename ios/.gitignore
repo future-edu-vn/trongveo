@@ -1,0 +1,6 @@
+ui/
+thu-vien/
+*.xcodeproj/
+Info.plist
+TrongVeo.entitlements
+build/

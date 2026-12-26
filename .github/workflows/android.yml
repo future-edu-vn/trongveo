@@ -1,6 +1,6 @@
 name: Android
 on:
-  push: { branches: [main], paths: ["android/**", "ui/**", "desktop/core/**", "tools/**", "test/android*", "package*.json", ".github/workflows/android.yml"] }
+  push: { branches: [main], paths: ["android/**", "ui/**", "desktop/core/**", "tools/**", "test/android*", "test/tao-mau.sh", "package*.json", ".github/workflows/android.yml"] }
   workflow_dispatch:
 permissions: { contents: read }
 concurrency: { group: "and-${{ github.ref }}", cancel-in-progress: true }
