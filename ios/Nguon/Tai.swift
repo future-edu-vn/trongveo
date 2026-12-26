@@ -2,7 +2,7 @@ import UIKit
 
 /// Tải đa luồng, tạm dừng, tải tiếp, giải nén, nhập kho. Cùng cách làm với bản Android (Tai.java).
 enum Tai {
-  final class Viec { var j: Js, segs: [(a: Int64, b: Int64, p: Int64)] = []; init(_ j: Js) { self.j = j; segs = (j["segs"] as? [[NSNumber]] ?? []).map { ($0[0].int64Value, $0[1].int64Value, $0[2].int64Value) } }; var id: String { j["id"] as? String ?? "" }, tt: String { j["status"] as? String ?? "" }, ten: String { j["name"] as? String ?? "" }, sub: String { j["sub"] as? String ?? "" } }
+  final class Viec { var j: Js, segs: [(a: Int64, b: Int64, p: Int64)] = []; init(_ j: Js) { self.j = j; segs = (j["segs"] as? [[NSNumber]] ?? []).map { ($0[0].int64Value, $0[1].int64Value, $0[2].int64Value) } }; var id: String { j["id"] as? String ?? "" }; var tt: String { j["status"] as? String ?? "" }; var ten: String { j["name"] as? String ?? "" }; var sub: String { j["sub"] as? String ?? "" } }
   final class Luot { var huy = false, da: Int64 = 0, loi: Error?, goi: [ObjectIdentifier: Dong] = [:]; let k = NSLock(); func dung() { k.lock(); huy = true; let g = Array(goi.values); k.unlock(); g.forEach { $0.huy() } }; func ngat() { k.lock(); let g = Array(goi.values); k.unlock(); g.forEach { $0.huy() } } }
   private static let K = NSRecursiveLock(); private static var ds: [Viec] = [], chay: [String: Luot] = [:], luong = 8, song = 2, tuGiai = true, matKhau: [String] = [], cu = ""
   private static func giu<T>(_ f: () throws -> T) rethrows -> T { K.lock(); defer { K.unlock() }; return try f() }
