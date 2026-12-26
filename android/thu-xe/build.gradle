@@ -1,0 +1,3 @@
+// Đóng vai Android Auto trong bài thử: một ứng dụng khác, chỉ dùng cổng MediaBrowser chuẩn của Android. Không phát hành.
+plugins { id 'com.android.application' }
+android { namespace 'vn.trongveo.thuxe'; compileSdk 35; defaultConfig { applicationId 'vn.trongveo.thuxe'; minSdk 26; targetSdk 35; versionCode 1; versionName '1' }; compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }; lint { abortOnError false } }

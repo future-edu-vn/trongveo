@@ -14,7 +14,7 @@ import java.util.*;
 import org.json.*;
 
 public class MainActivity extends Activity {
-    static MainActivity toi; WebView web; private String dangCho; private boolean sanSang;
+    static MainActivity toi; WebView web; private String dangCho; boolean sanSang;
 
     @SuppressLint({"SetJavaScriptEnabled", "JavascriptInterface"})
     @Override protected void onCreate(Bundle b) {
@@ -26,7 +26,7 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return tra(r.getUrl()); }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return r.isForMainFrame(); }
-            @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { recreate(); return true; }
+            @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { sanSang = false; recreate(); return true; }
         });
         nhan(getIntent()); web.loadUrl("https://app.trongveo.invalid/index.html"); xinQuyen();
     }
@@ -64,5 +64,5 @@ public class MainActivity extends Activity {
     Intent goi(Intent i) throws Exception { var f = new java.util.concurrent.CompletableFuture<Intent>(); int m = ++ma; CHO.put(m, f); runOnUiThread(() -> startActivityForResult(i, m)); return f.get(); }
     Intent goiSender(IntentSender s) throws Exception { var f = new java.util.concurrent.CompletableFuture<Intent>(); int m = ++ma; CHO.put(m, f); runOnUiThread(() -> { try { startIntentSenderForResult(s, m, null, 0, 0, 0); } catch (Exception e) { f.complete(null); } }); return f.get(); }
     @Override protected void onActivityResult(int c, int r, Intent d) { var f = CHO.remove(c); if (f != null) f.complete(r == RESULT_OK ? (d == null ? new Intent() : d) : null); }
-    @Override protected void onDestroy() { if (toi == this) toi = null; super.onDestroy(); }
+    @Override protected void onDestroy() { sanSang = false; if (toi == this) toi = null; super.onDestroy(); NhacService.matUi(); }
 }

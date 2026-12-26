@@ -1,11 +1,11 @@
 {
   "name": "trong-veo",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "Tải, gom và nghe nhạc lossless từ nhiều nguồn",
   "main": "desktop/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/core.test.js test/taikhoan.test.js test/thongtin.test.js test/nghexa.test.js",
+    "test": "node --test test/core.test.js test/taikhoan.test.js test/thongtin.test.js test/nghexa.test.js test/xe.test.js",
     "dist": "electron-builder --win dir && python3 build/dong-goi.py makensis"
   },
   "author": "Đặng Ngọc Sơn",

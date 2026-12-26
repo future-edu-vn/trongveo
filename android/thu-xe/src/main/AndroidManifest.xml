@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <queries><package android:name="vn.trongveo.app"/></queries>
+  <application android:label="Thử màn hình xe"/>
+  <instrumentation android:name=".Thu" android:targetPackage="vn.trongveo.thuxe"/>
+</manifest>

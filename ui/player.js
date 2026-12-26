@@ -14,6 +14,8 @@ export class Player extends EventTarget {
   em1(den, ms) { const k = this._em = (this._em || 0) + 1; if (!this.em || document.hidden) { this.heSo(den); return Promise.resolve(); } const tu = this.he, t0 = performance.now(); return new Promise(ok => { const f = () => { if (k !== this._em) return ok(); const x = Math.min(1, (performance.now() - t0) / ms); this.heSo(tu + (den - tu) * x); x < 1 && !document.hidden ? setTimeout(f, 24) : (this.heSo(den), ok()); }; f(); }); }
   viTri() { return this.cho ?? this.a.currentTime; } dai() { return this.cho == null && isFinite(this.a.duration) && this.a.duration > 0 ? this.a.duration : this.cur && this.cur.dur || 0; }
   tua(s) { if (this.cho != null) { this.cho = s; this.fire('timeupdate'); } else this.a.currentTime = s; }
+  /** Xe vừa chọn bài: phần gốc đã phát rồi, ở đây chỉ nhận lại hàng đợi. */
+  nhan(q, i, f) { this.seq++; this._em = (this._em || 0) + 1; this.cho = null; this._ah = ''; this.he = 1; this.q = q; this.i = i; this.shuffle = !!f.tron; this.repeat = f.lap || 'off'; this.a.live = !!q[i].live; this.a.error = null; this.fire('track', this.cur); this.fire('queue'); }
   /** Hàng đợi của lần mở trước: hiện sẵn, chưa phát. */
   khoiPhuc(q, i, s) { this.q = q; this.i = i; this.cho = s || 0; this.fire('track', this.cur); this.fire('timeupdate'); }
   muc() { if (!this.do) return [0, 0]; const v = Math.max(.02, this.a.volume); return this.do.map(n => { n.getFloatTimeDomainData(this._b); let s = 0; for (const x of this._b) s += x * x; return Math.sqrt(s / this._b.length) / v; }); }

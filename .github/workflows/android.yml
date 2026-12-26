@@ -35,7 +35,7 @@ jobs:
       - uses: actions/cache@v4
         with: { path: "~/.gradle/caches/modules-2", key: "gradle-${{ hashFiles('android/**/*.gradle') }}" }
       - name: Build APK
-        run: cd android && gradle --version | head -4 && (gradle --no-daemon --console=plain assembleDebug || (sleep 60; gradle --no-daemon --console=plain assembleDebug)) && cp app/build/outputs/apk/debug/app-debug.apk ../TrongVeo-thu.apk && ls -la ../TrongVeo-thu.apk
+        run: cd android && gradle --version | head -4 && (gradle --no-daemon --console=plain assembleDebug || (sleep 60; gradle --no-daemon --console=plain assembleDebug)) && cp app/build/outputs/apk/debug/app-debug.apk ../TrongVeo-thu.apk && cp thu-xe/build/outputs/apk/debug/thu-xe-debug.apk ../TrongVeo-thu-xe.apk && ls -la ../TrongVeo-thu.apk
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: "TrongVeo-Android-${{ matrix.api }}", path: TrongVeo-thu.apk }
       - name: Bật máy ảo

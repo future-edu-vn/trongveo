@@ -16,15 +16,19 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.extractor.DefaultExtractorsFactory;
 import androidx.media3.extractor.metadata.icy.IcyInfo;
 import androidx.media3.session.*;
+import com.google.common.collect.ImmutableList;
+import com.google.common.util.concurrent.*;
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.*;
 import org.json.*;
 
-/** Phát nhạc nền. Hàng đợi do giao diện giữ; ở đây chỉ có bài đang phát và bài kế để phát liền mạch. */
+/** Phát nhạc nền. Hàng đợi do giao diện giữ; ở đây chỉ có bài đang phát và bài kế để phát liền mạch.
+ *  Khi giao diện không mở (đang dùng trên xe, hoặc bấm nút tai nghe) thì tự đi tiếp theo phien.json, xem lớp Xe. */
 @OptIn(markerClass = UnstableApi.class)
-public class NhacService extends MediaSessionService {
-    private static ExoPlayer may; private static MediaSession phien; private static final Map<String, JSONObject> NGUON = new ConcurrentHashMap<>(); private static int so;
+public class NhacService extends MediaLibraryService {
+    private static ExoPlayer may; private static MediaLibrarySession phien; private static final Map<String, JSONObject> NGUON = new ConcurrentHashMap<>(); private static int so;
     private static DynamicsProcessing dp; private static Equalizer eqCu; private static JSONObject eqDat; private static float am = 1;
 
     private static ExoPlayer may() {
@@ -47,14 +51,14 @@ public class NhacService extends MediaSessionService {
         });
         may.addListener(new Player.Listener() {
             @Override public void onPlaybackSuppressionReasonChanged(int r) { ghi("hệ thống chặn phát: " + r); }
-            @Override public void onIsPlayingChanged(boolean p) { ghi((p ? "đang phát" : "ngừng") + " ở " + may.getCurrentPosition() / 1000 + " giây, trạng thái " + may.getPlaybackState()); bao(); nhip(); }
+            @Override public void onIsPlayingChanged(boolean p) { ghi((p ? "đang phát" : "ngừng") + " ở " + may.getCurrentPosition() / 1000 + " giây, trạng thái " + may.getPlaybackState()); bao(); nhip(); if (p) { hong = 0; sapKe(); } }
             @Override public void onPlayWhenReadyChanged(boolean p, int r) { bao(); }
-            @Override public void onPlaybackStateChanged(int s) { bao(); if (s == Player.STATE_ENDED) Cau.phat("a-het", new JSONObject()); }
-            @Override public void onMediaItemTransition(@Nullable MediaItem m, int r) { if (r == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && m != null) { if (may.getCurrentMediaItemIndex() > 0) may.removeMediaItems(0, may.getCurrentMediaItemIndex()); DANG = SAP; Cau.phat("a-sang", new JSONObject()); } }
+            @Override public void onPlaybackStateChanged(int s) { bao(); if (s == Player.STATE_ENDED) { Cau.phat("a-het", new JSONObject()); if (!Xe.ui()) { nghe(); doi(1, true); } } }
+            @Override public void onMediaItemTransition(@Nullable MediaItem m, int r) { if (r == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && m != null) { if (may.getCurrentMediaItemIndex() > 0) may.removeMediaItems(0, may.getCurrentMediaItemIndex()); if (!Xe.ui()) nghe(); DANG = SAP; SAP = null; Cau.phat("a-sang", new JSONObject()); sapKe(); } else if (r == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED && XE != null) { JSONObject f = XE; XE = null; Cau.phat("a-xe", f); } }
             @Override public void onTracksChanged(@NonNull Tracks t) {
                 if (t.isEmpty() || t.isTypeSelected(C.TRACK_TYPE_AUDIO)) return; StringBuilder b = new StringBuilder(); for (Tracks.Group g : t.getGroups()) if (g.getType() == C.TRACK_TYPE_AUDIO) for (int i = 0; i < g.length; i++) b.append(b.length() > 0 ? ", " : "").append(g.getTrackFormat(i).sampleMimeType); cuu(b.length() > 0 ? b.toString() : "không có âm thanh");
             }
-            @Override public void onPlayerError(@NonNull PlaybackException e) { ghi("lỗi " + e.getErrorCodeName()); if (e.errorCode >= 3000 && e.errorCode < 5000) { cuu(e.getErrorCodeName()); return; } try { Throwable c = e.getCause(); Cau.phat("a-loi", new JSONObject().put("m", c == null ? e.getErrorCodeName() : e.getErrorCodeName() + ": " + c.getMessage())); } catch (JSONException ignored) { } }
+            @Override public void onPlayerError(@NonNull PlaybackException e) { ghi("lỗi " + e.getErrorCodeName()); if (e.errorCode >= 3000 && e.errorCode < 5000) { cuu(e.getErrorCodeName()); return; } boQua(); try { Throwable c = e.getCause(); Cau.phat("a-loi", new JSONObject().put("m", c == null ? e.getErrorCodeName() : e.getErrorCodeName() + ": " + c.getMessage())); } catch (JSONException ignored) { } }
             @Override public void onMetadata(@NonNull Metadata m) { for (int i = 0; i < m.length(); i++) if (m.get(i) instanceof IcyInfo x && x.title != null && !x.title.isEmpty()) try { Cau.phat("icy", x.title); MediaItem k = may.getCurrentMediaItem(); if (k != null) may.replaceMediaItem(may.getCurrentMediaItemIndex(), k.buildUpon().setMediaMetadata(k.mediaMetadata.buildUpon().setArtist(x.title).build()).build()); } catch (Exception ignored) { } }
             @Override public void onAudioSessionIdChanged(int id) { eq(); }
         });
@@ -98,8 +102,8 @@ public class NhacService extends MediaSessionService {
     /** Máy không có bộ giải mã cho bài đang phát: đổi bằng FFmpeg rồi phát lại; nguồn trực tuyến thì báo cho người nghe thay vì chạy im lặng. */
     private static void cuu(String lydo) {
         MediaItem k = may.getCurrentMediaItem(); if (k == null) return; String u = k.mediaId; int n = LUOT.get(); JSONObject p = DANG != null && u.equals(DANG.optString("url")) ? DANG : SAP; ghi("không phát được: " + lydo); may.pause();
-        if (u.startsWith("tv:") || EP.contains(u) || p == null) { try { Cau.phat("a-loi", new JSONObject().put("m", u.startsWith("tv:") ? "Điện thoại không giải mã trực tuyến được định dạng này (" + lydo + "). Hãy tải về để nghe." : lydo)); } catch (JSONException ignored) { } return; }
-        Cau.VIEC.execute(() -> { try { MediaItem m = muc(p, true); Cau.UI.post(() -> { if (LUOT.get() == n && may != null) { may.setMediaItem(m); may.prepare(); may.play(); } }); } catch (Exception e) { try { Cau.phat("a-loi", new JSONObject().put("m", Cau.vi(e))); } catch (JSONException ignored) { } } });
+        if (u.startsWith("tv:") || EP.contains(u) || p == null) { boQua(); try { Cau.phat("a-loi", new JSONObject().put("m", u.startsWith("tv:") ? "Điện thoại không giải mã trực tuyến được định dạng này (" + lydo + "). Hãy tải về để nghe." : lydo)); } catch (JSONException ignored) { } return; }
+        Cau.VIEC.execute(() -> { try { MediaItem m = muc(p, true); Cau.UI.post(() -> { if (LUOT.get() == n && may != null) { may.setMediaItem(m); may.prepare(); may.play(); } }); } catch (Exception e) { boQua(); try { Cau.phat("a-loi", new JSONObject().put("m", Cau.vi(e))); } catch (JSONException ignored) { } } });
     }
     static Object lenh(String l, JSONObject p) throws Exception {
         int luot = l.equals("phat") ? LUOT.incrementAndGet() : LUOT.get(); MediaItem m = l.equals("phat") || l.equals("sapPhat") && p.has("url") ? muc(p, EP.contains(p.getString("url"))) : null; FutureTask<Object> t = new FutureTask<>(() -> {
@@ -113,6 +117,32 @@ public class NhacService extends MediaSessionService {
                 case "eq": eqDat = p; eq(); break;
             } return tt(); }); Cau.UI.post(t); try { return t.get(60, TimeUnit.SECONDS); } catch (ExecutionException e) { throw (Exception) e.getCause(); }
     }
+    /* ---- Điều khiển từ xe, tai nghe, khi giao diện không mở ---- */
+    private static JSONObject XE; private static int hong;
+    private static void nghe() { JSONObject d = DANG; if (d != null) Cau.VIEC.execute(() -> Xe.daNghe(d.optString("ma"))); }
+    /** Giao diện vừa đóng: tự lo bài kế. */
+    static void matUi() { if (may != null && may.isPlaying()) sapKe(); }
+    /** Chuẩn bị sẵn bài kế để chuyển liền mạch, và ghi lại vị trí hàng đợi. */
+    private static void sapKe() { if (Xe.ui() || DANG == null || may == null) return; JSONObject d = DANG; int n = LUOT.get(); boolean them = may.getMediaItemCount() == 1; Cau.VIEC.execute(() -> { try { JSONObject f = Xe.phien(); int i = Xe.viTri(f, d.optString("ma")); if (i < 0) return; if (i != f.optInt("i") || f.optDouble("s") > 0) Xe.ghiPhien(f.put("i", i).put("s", 0)); int k = Xe.ke(f, i, 1, true); JSONObject p = k < 0 || !them ? null : Xe.thamSo(f.getJSONArray("q").getJSONObject(k)); if (p == null || p.getString("url").startsWith("tv:")) return; MediaItem m = muc(p, EP.contains(p.getString("url"))); Cau.UI.post(() -> { if (LUOT.get() == n && DANG == d && may != null && may.getMediaItemCount() == 1 && !Xe.ui()) { SAP = p; may.addMediaItem(m); } }); } catch (Exception e) { ghi("bài kế: " + e.getMessage()); } }); }
+    /** Bài này hỏng mà không có giao diện để báo: sang bài khác, nhiều nhất ba lần liền. */
+    private static void boQua() { if (!Xe.ui() && ++hong <= 3) Cau.UI.postDelayed(() -> doi(1, false), 600); }
+    private static void doi(int d, boolean tuDong) {
+        if (d < 0 && may.getCurrentPosition() > 4000) { may.seekTo(0); return; } JSONObject g = DANG; if (g == null) return; long s = may.getCurrentPosition();
+        Cau.VIEC.execute(() -> { try { JSONObject f = Xe.phien(); int i = Xe.viTri(f, g.optString("ma")), k = i < 0 ? -1 : Xe.ke(f, i, d, tuDong); if (k < 0) { if (d < 0) Cau.UI.post(() -> may.seekTo(0)); else if (!tuDong) Cau.UI.post(() -> may.pause()); return; } MediaItem m = batDau(f.put("i", k).put("s", 0)); Cau.UI.post(() -> { if (may == null) return; may.setMediaItem(m); may.prepare(); may.play(); }); } catch (Exception e) { ghi("đổi bài: " + e.getMessage()); boQua(); } });
+    }
+    /** Đặt hàng đợi mới do xe chọn; trả về bài cần phát. Giao diện (nếu mở) nhận lại hàng đợi khi bài bắt đầu. */
+    private static MediaItem batDau(JSONObject f) throws Exception { JSONObject p = Xe.thamSo(f.getJSONArray("q").optJSONObject(f.optInt("i"))); if (p == null) throw new IOException("Mở Trong Veo trên điện thoại để nghe bài này."); int n = LUOT.incrementAndGet(); MediaItem m = muc(p, EP.contains(p.getString("url"))); if (LUOT.get() != n) throw new IOException("Đã chọn bài khác."); if (!Xe.ui()) Xe.ghiPhien(f); FutureTask<Object> t = new FutureTask<>(() -> { DANG = p; SAP = null; XE = Xe.ui() ? f : null; am = 1; may().setVolume(1); return null; }); Cau.UI.post(t); t.get(10, TimeUnit.SECONDS); return m; }
+    static void xeMoi() { Cau.UI.post(() -> { if (phien != null) for (String k : new String[]{Xe.GOC, "nhac", "album", "danhsach", "radio"}) phien.notifyChildrenChanged(k, Integer.MAX_VALUE, null); }); }
+    private static <T> ListenableFuture<T> viec(Callable<T> c) { return Futures.submit(c, Cau.VIEC); }
+    private static final MediaLibrarySession.Callback GOI = new MediaLibrarySession.Callback() {
+        @Override public @NonNull ListenableFuture<LibraryResult<MediaItem>> onGetLibraryRoot(@NonNull MediaLibrarySession s, @NonNull MediaSession.ControllerInfo c, @Nullable LibraryParams p) { return Futures.immediateFuture(LibraryResult.ofItem(Xe.goc(), p)); }
+        @Override public @NonNull ListenableFuture<LibraryResult<MediaItem>> onGetItem(@NonNull MediaLibrarySession s, @NonNull MediaSession.ControllerInfo c, @NonNull String id) { return viec(() -> { MediaItem m = Xe.mot(id); return m == null ? LibraryResult.ofError(SessionError.ERROR_BAD_VALUE) : LibraryResult.ofItem(m, null); }); }
+        @Override public @NonNull ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> onGetChildren(@NonNull MediaLibrarySession s, @NonNull MediaSession.ControllerInfo c, @NonNull String id, int trang, int co, @Nullable LibraryParams p) { return viec(() -> LibraryResult.ofItemList(Xe.con(id, trang, co), p)); }
+        @Override public @NonNull ListenableFuture<LibraryResult<Void>> onSearch(@NonNull MediaLibrarySession s, @NonNull MediaSession.ControllerInfo c, @NonNull String q, @Nullable LibraryParams p) { return viec(() -> { int n = Xe.tim(q).size(); Cau.UI.post(() -> s.notifySearchResultChanged(c, q, n, p)); return LibraryResult.ofVoid(); }); }
+        @Override public @NonNull ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> onGetSearchResult(@NonNull MediaLibrarySession s, @NonNull MediaSession.ControllerInfo c, @NonNull String q, int trang, int co, @Nullable LibraryParams p) { return viec(() -> { List<MediaItem> l = Xe.tim(q); int a = (int) Math.min((long) trang * co, l.size()); return LibraryResult.ofItemList(l.subList(a, (int) Math.min((long) a + co, l.size())), p); }); }
+        @Override public @NonNull ListenableFuture<MediaSession.MediaItemsWithStartPosition> onSetMediaItems(@NonNull MediaSession s, @NonNull MediaSession.ControllerInfo c, @NonNull List<MediaItem> l, int i, long tu) { return viec(() -> { MediaItem m = l.get(Math.max(0, Math.min(i, l.size() - 1))); JSONObject f = Xe.chon(m.mediaId, m.requestMetadata.searchQuery); if (f == null) throw new IOException("Không tìm thấy bài."); return new MediaSession.MediaItemsWithStartPosition(ImmutableList.of(batDau(f)), 0, 0); }); }
+        @Override public @NonNull ListenableFuture<MediaSession.MediaItemsWithStartPosition> onPlaybackResumption(@NonNull MediaSession s, @NonNull MediaSession.ControllerInfo c) { return viec(() -> { JSONObject f = Xe.phien(); JSONArray q = f.optJSONArray("q"); if (q == null || Xe.thamSo(q.optJSONObject(f.optInt("i"))) == null) f = Xe.chon("", null); if (f == null) throw new IOException("Chưa có bài nào."); return new MediaSession.MediaItemsWithStartPosition(ImmutableList.of(batDau(f)), 0, (long) (f.optDouble("s", 0) * 1000)); }); }
+    };
     private static void eq() { // Android 9 trở lên: 10 dải đúng tần số; cũ hơn: ghép vào số dải máy có
         try { if (dp != null) { dp.release(); dp = null; } if (eqCu != null) { eqCu.release(); eqCu = null; } if (eqDat == null || !eqDat.optBoolean("on") || may == null || may.getAudioSessionId() == C.AUDIO_SESSION_ID_UNSET) return; JSONArray g = eqDat.getJSONArray("g"); double max = 0; for (int i = 0; i < 10; i++) max = Math.max(max, g.getDouble(i)); int[] hz = {31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000};
             if (Build.VERSION.SDK_INT >= 28) { DynamicsProcessing.Eq q = new DynamicsProcessing.Eq(true, true, 10); for (int i = 0; i < 10; i++) q.setBand(i, new DynamicsProcessing.EqBand(true, i == 9 ? 20000 : (float) (hz[i] * 1.414), (float) g.getDouble(i))); dp = new DynamicsProcessing(0, may.getAudioSessionId(), new DynamicsProcessing.Config.Builder(DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2, true, 10, false, 0, false, 0, false).setPreEqAllChannelsTo(q).setInputGainAllChannelsTo((float) (eqDat.optDouble("pre", 0) - max)).build()); dp.setEnabled(true); }
@@ -121,17 +151,17 @@ public class NhacService extends MediaSessionService {
     }
 
     @Override public void onCreate() {
-        super.onCreate(); Cau.khoiDong(this);
+        super.onCreate(); Cau.khoiDong(this); if (eqDat == null) try { eqDat = new JSONObject(new String(Kho.docHet(new File(getFilesDir(), "cai-dat.json")), StandardCharsets.UTF_8)).optJSONObject("eq"); } catch (Exception ignored) { }
         Player x = new ForwardingPlayer(may()) {
             @Override public @NonNull Commands getAvailableCommands() { return super.getAvailableCommands().buildUpon().addAll(COMMAND_SEEK_TO_NEXT, COMMAND_SEEK_TO_PREVIOUS, COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM).build(); }
             @Override public boolean isCommandAvailable(int c) { return getAvailableCommands().contains(c); }
-            @Override public void seekToNext() { Cau.phat("a-lenh", "next"); } @Override public void seekToNextMediaItem() { seekToNext(); }
-            @Override public void seekToPrevious() { Cau.phat("a-lenh", "prev"); } @Override public void seekToPreviousMediaItem() { seekToPrevious(); }
+            @Override public void seekToNext() { if (Xe.ui()) Cau.phat("a-lenh", "next"); else doi(1, false); } @Override public void seekToNextMediaItem() { seekToNext(); }
+            @Override public void seekToPrevious() { if (Xe.ui()) Cau.phat("a-lenh", "prev"); else doi(-1, false); } @Override public void seekToPreviousMediaItem() { seekToPrevious(); }
         };
-        setMediaNotificationProvider(new DefaultMediaNotificationProvider.Builder(this).build()); phien = new MediaSession.Builder(this, x).setSessionActivity(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE)).build(); addSession(phien);
+        setMediaNotificationProvider(new DefaultMediaNotificationProvider.Builder(this).build()); phien = new MediaLibrarySession.Builder(this, x, GOI).setSessionActivity(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE)).build(); addSession(phien);
     }
-    @Override public MediaSession onGetSession(@NonNull MediaSession.ControllerInfo c) { return phien; }
-    @Override public void onTaskRemoved(@Nullable Intent i) { if (may != null) may.pause(); stopSelf(); }
+    @Override public MediaLibrarySession onGetSession(@NonNull MediaSession.ControllerInfo c) { return phien; }
+    @Override public void onTaskRemoved(@Nullable Intent i) { if (may != null && may.isPlaying() && phien != null) for (MediaSession.ControllerInfo c : phien.getConnectedControllers()) if (phien.isAutoCompanionController(c) || phien.isAutomotiveController(c)) return; if (may != null) may.pause(); stopSelf(); } // đang nối với xe thì vẫn phát tiếp
     @Override public void onDestroy() { if (phien != null) { phien.release(); phien = null; } if (may != null) { may.release(); may = null; } super.onDestroy(); }
 
     /** tv://: link có kèm header riêng, hoặc tệp Telegram lấy từng khúc qua giao diện. */
